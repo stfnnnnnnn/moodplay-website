@@ -205,7 +205,6 @@ export default function Detect() {
   };
   const jumpGap = useCallback((id: number, g: Gap) => { clearDraft(); setSel(id); setHead(g[0] + Math.min(.01, (g[1] - g[0]) / 2)); setMode('add'); }, [clearDraft]);
   const rename = (id: number, name: string) => setObjs(list => list.map(o => (o.id === id ? { ...o, name: [...name.trim()].slice(0, LIMITS.label).join('') || o.name } : o)));
-  const FULL = <span>You can keep up to {LIMITS.objects} objects. Remove one to add another.</span>;
 
   const dot = (x: number, y: number, add: boolean) => {
     const k = Date.now() + Math.random();
@@ -234,7 +233,6 @@ export default function Detect() {
       if (mode === 'add') { fixObject(have); return; }
       setSel(have.id); say(<span>{have.name} is already marked, so it’s selected.</span>); return;
     }
-    if (objs.length >= LIMITS.objects) { say(FULL); return; }
     const id = nextId.current++;
     // marked on this frame, so it is found here even where the clip's tracking would have lost it
     const gaps = r.gaps.filter(g => !(head >= g[0] && head < g[1])).map(g => [...g] as Gap);
@@ -244,7 +242,6 @@ export default function Detect() {
     toLanesEnd();
   };
   const addCustom = (pts: number[]) => {
-    if (objs.length >= LIMITS.objects) { say(FULL); return; }
     const used = new Set(objs.map(o => o.name));
     let k = 1;
     while (used.has('Area ' + k)) k++;
@@ -407,20 +404,16 @@ export default function Detect() {
       say(<span>{marked.length === 1 ? `${marked[0].name} is already marked, so it’s selected.` : `${listNames(marked.map(o => o.name))} are already marked. ${marked[0].name} is selected.`}</span>);
       return;
     }
-    const room = LIMITS.objects - objs.length;
-    if (fresh.length && room <= 0) { say(FULL); return; }
-    const adding = fresh.slice(0, room);
-    const added: DetObj[] = adding.map(r => ({ id: nextId.current++, name: r.label, box: [...r.box] as Box, shape: { kind: 'region', id: r.id }, gaps: r.gaps.map(g => [...g] as Gap), color: null, pending: true }));
+    const added: DetObj[] = fresh.map(r => ({ id: nextId.current++, name: r.label, box: [...r.box] as Box, shape: { kind: 'region', id: r.id }, gaps: r.gaps.map(g => [...g] as Gap), color: null, pending: true }));
     input.value = '';
     const report = () => {
       if (!added.length) { say(<span>No {word} found in this clip. Try another name or add the area yourself.</span>); return; }
-      const kind = adding[0].kind, noun = KIND_NOUN[kind][added.length === 1 ? 0 : 1];
+      const kind = fresh[0].kind, noun = KIND_NOUN[kind][added.length === 1 ? 0 : 1];
       const ids = added.map(o => o.id);
       setSel(ids[0]); toLanesEnd();
       say(<span>
         {added.length === 1 ? `Found ${added[0].name}.` : `Found ${wordLower(added.length)} ${noun}: ${listNames(added.map(o => o.name))}.`}
         {marked.length ? ` ${listNames(marked.map(o => o.name))} ${marked.length === 1 ? 'was' : 'were'} already marked.` : ''}
-        {adding.length < fresh.length ? ` ${fresh.length - adding.length} more didn’t fit: you can keep up to ${LIMITS.objects} objects.` : ''}
         {' '}{undoLink(() => setObjs(list => list.filter(o => !ids.includes(o.id))))}
       </span>);
     };

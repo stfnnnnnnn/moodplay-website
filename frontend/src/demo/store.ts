@@ -91,7 +91,10 @@ export function copyName(name: string): string {
 }
 
 /* Limits shared by the inputs and the stored-state check, so the demo never writes a state it would reject. */
-export const LIMITS = { name: 200, label: 200, objects: 50, renders: 200, projects: 200, tourSteps: 26, points: 64 } as const;
+/* Limits follow the app (the source of truth, owner 2026-12-06): object names 60 characters (Detect's rename field and
+   add-by-name), project names 200 (ui/projects.py NAME_MAX), outline points 64 (max_polygon_points). The app has no cap
+   on the number of objects, so neither does the demo. tests/ui/test_demo_limits_match_app.py checks these. */
+export const LIMITS = { name: 200, label: 60, renders: 200, projects: 200, tourSteps: 26, points: 64 } as const;
 const clampName = (n: string) => [...n].slice(0, LIMITS.name).join('');
 
 export const initialState: DemoState = {
@@ -246,8 +249,8 @@ function repairRender(r: U): Render | null {
   if (!isInt(r.frames) || !isInt(r.objects)) return null;
   const out: Render = { id: r.id, at: isDate(r.at) ? r.at : nowIso(), kind: r.kind as Render['kind'], mood: r.mood as MoodKey,
     frames: clampInt(r.frames, 0, 100000), objects: clampInt(r.objects, 0, 9999) };
-  // the colour snapshot is repaired like the project's objects (bad ones dropped, labels clamped, unique ids,
-  // at most LIMITS.objects); a snapshot that is not an array is dropped on its own and the render is kept
+  // the colour snapshot is repaired like the project's objects (bad ones dropped, labels clamped, unique ids);
+  // a snapshot that is not an array is dropped on its own and the render is kept
   if (Array.isArray(r.scene)) out.scene = repairObjects(r.scene);
   return out;
 }
@@ -255,7 +258,7 @@ function repairObjects(list: U[]): SceneObject[] {
   // unique ids, and one object per region (a region marked twice keeps its first object)
   const seen = new Set<number>(), regions = new Set<string>();
   const fresh = (o: SceneObject) => o.shape.kind !== 'region' || (!regions.has(o.shape.id) && !!regions.add(o.shape.id));
-  return list.map(repairObject).filter((o): o is SceneObject => !!o && !seen.has(o.id) && fresh(o) && !!seen.add(o.id)).slice(0, LIMITS.objects);
+  return list.map(repairObject).filter((o): o is SceneObject => !!o && !seen.has(o.id) && fresh(o) && !!seen.add(o.id));
 }
 function repairProject(p: U): Project | null {
   if (!isObj(p) || typeof p.id !== 'string' || !p.id || p.id.length > 64 || typeof p.name !== 'string' || !p.name.trim() || !isInt(p.step)) return null;

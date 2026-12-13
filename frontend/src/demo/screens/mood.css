@@ -10,7 +10,9 @@
   & .tile[aria-checked=true]{box-shadow:0 0 0 3px var(--pink)}
   & .board.skipped .tile{opacity:.6}
   & .tview{position:relative;flex:1;min-height:0;border-radius:13px;background:var(--viewer);container-type:size;overflow:hidden}
-  & .tview .mframe{position:absolute;inset:0;margin:auto;width:min(100cqw,calc(100cqh * 1.8667));aspect-ratio:1680/900;border-radius:4px;overflow:hidden;isolation:isolate}
+  /* the picture fills its tile (round 16 follow-up): sized to cover the tile's view and centred, the overflow cropped,
+     so no dark bars at the sides; the mood's grade stays aligned with the picture (it is sized with it) */
+  & .tview .mframe{position:absolute;left:50%;top:50%;width:max(100cqw,calc(100cqh * 1.8667));aspect-ratio:1680/900;transform:translate(-50%,-50%);overflow:hidden;isolation:isolate}
   & .mframe .grade{border-radius:0}
   & .cap{flex:none;display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 8px;min-width:0}
   & .cap h3{font-size:15px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

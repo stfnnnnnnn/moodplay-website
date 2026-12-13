@@ -25,6 +25,9 @@
   & .cbadge{position:absolute;box-shadow:0 0 0 2px rgba(255,255,255,.9);transition:box-shadow .18s var(--ease)}
   & .cbadge.sel{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--pink)}
   & .cframe .lay svg .scene{transition:none}
+  /* the hover label (steps.css), placed in px by Colorize; a long name ellipsises inside the frame */
+  & .hovlbl{max-width:calc(100% - 8px)}
+  &.holding .hovlbl{opacity:0}
 
   /* many objects (D3): only the object list scrolls; the colour panel (.pick) stays in view under it. The list keeps its
      natural height while it fits and shrinks (to two rows at least) when it does not */
@@ -113,3 +116,4 @@
 .v5 .stip{position:fixed;z-index:9003;padding:5px 9px;border-radius:8px;background:var(--ink);color:#fff;font:600 12.5px/1.3 "DM Sans",sans-serif;white-space:nowrap;pointer-events:none;transform:translate(-50%,-100%);animation:v5-stip 140ms cubic-bezier(.23,1,.32,1) both}
 .v5 .stip[data-instant]{animation:none}
 @keyframes v5-stip{from{opacity:0;transform:translate(-50%,calc(-100% + 2px))}}
+@media (prefers-reduced-motion:reduce){.v5 .sp-colorize .hovlbl{transition:none}}

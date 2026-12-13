@@ -9,8 +9,9 @@ import { StepRail } from './StepRail';
    kind="home": wordmark, nav (Home, Projects n), search, divider, Tutorial (ghost), Upload video (blue).
    kind="step": Back, wordmark | step rail | `extra` (the Hold Space button on Colorize/Mood). No Home button and no
    Tutorial on the step pages (owner, round 14 D2; B1 fix round 1): the tour starts from Home, Projects and a project page.
-   The wordmark is a link to the website's landing page ("/") on every demo page (owner, round 14 D1); demo Home stays
-   reachable from the Home/Projects nav and with Back from Upload.
+   The wordmark: on demo Home and Projects it links to the website's landing page ("/") (owner, round 14 D1); on the
+   step pages (Upload to Results, Render too) it goes to demo Home (owner, round 16 R1). Back on Upload goes to demo
+   Home too (nav.ts backTarget), never out of the demo.
    Back goes to the previous step (nav.ts backTarget), through real history when that is the previous entry.
    `onLeave` lets a page ask first before Back or the wordmark leave it (Render's stop confirm mid-run).
    Pink is never used in the top bar. */
@@ -29,8 +30,16 @@ const leaveClick = (nav: () => void, onLeave?: LeaveGuard) => (e: MouseEvent) =>
 const LANDING_HREF = import.meta.env.BASE_URL || '/';
 const goLanding = () => { location.assign(LANDING_HREF); };
 
-/** The MoodPlay wordmark: a link to the landing page. With a guard (Render mid-run) a plain click asks the page first. */
-function Wordmark({ onLeave }: { onLeave?: LeaveGuard }) {
+/** The MoodPlay wordmark. `home`: a link to demo Home (the step pages), else to the landing page. With a guard (Render
+ *  mid-run) a plain click asks the page first. */
+function Wordmark({ onLeave, home }: { onLeave?: LeaveGuard; home?: boolean }) {
+  if (home) {
+    return (
+      <a className="wmk" href={demoHref('home')} onClick={leaveClick(() => go('home'), onLeave)} aria-label="MoodPlay Home">
+        <span className="m">Mood</span><span className="p">Play</span>
+      </a>
+    );
+  }
   return (
     <a className="wmk" href={LANDING_HREF} onClick={onLeave ? leaveClick(goLanding, onLeave) : undefined} aria-label="MoodPlay website">
       <span className="m">Mood</span><span className="p">Play</span>
@@ -90,7 +99,7 @@ export function TopBar(props: HomeProps | StepProps) {
   if (props.kind === 'step') {
     return (
       <header className="topbar step">
-        <div className="tb-l"><BackButton screen={props.screen ?? STEP_SCREENS[props.step - 1]} onLeave={props.onLeave} /><Wordmark onLeave={props.onLeave} /></div>
+        <div className="tb-l"><BackButton screen={props.screen ?? STEP_SCREENS[props.step - 1]} onLeave={props.onLeave} /><Wordmark home onLeave={props.onLeave} /></div>
         <StepRail now={props.step} reached={props.reached} lockPast={props.lockPast} nowNote={props.nowNote} />
         <div className="tb-r">
           {props.extra && <div className="tactions">{props.extra}</div>}

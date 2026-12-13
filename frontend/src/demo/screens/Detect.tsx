@@ -16,22 +16,30 @@ import { areaOf, hitObject, hitRegion, inShape, maskOf, snapRegion } from '../re
 import { FrontMasks } from '../parts/ShapeMasks';
 
 const maskFor = (id: RegionId) => maskUrl('dm', id);
+/** A fresh key for a short-lived thing (a feedback dot, a closing shape, a scan, a pill message). */
+let seq = 0;
+const nextKey = () => ++seq;
 
 /* Detect (v5-detect.html): simulated detection with progress along the filmstrip and the frame outlined,
-   then the object list (rename, remove + Undo, "Check gap"), object lanes with hatched gaps (click = jump),
+   then the object list (rename, remove + Undo), object lanes with hatched gaps (click = jump),
    and the frame tools. Every object is outlined with its exact shape (sceneRegions.ts, the scene's
    "instance masks"): clicking inside a shape selects it (smallest on top, like the app's mask hit test),
-   clicking an unmarked thing adds it with its edges found, "+ Add area" adds with Auto / Rectangle /
+   clicking an unmarked thing adds it with its edges found, "+ Add area" adds with Auto / Box (rectangle) /
    Free shape (a drawn shape snaps to the thing it mostly covers, IoU ≥ 0.5, or stays a custom area),
-   "− Remove area" takes the selected object out of this frame, and add by name runs a short detection that
-   marks every match. "Stop detecting" asks first, like Render's Cancel (ruling R8). */
+   "− Remove area" takes the object under a click (or the one a dragged box mostly covers) out of this frame, with
+   no selection needed (round 16 R3), and add by name runs a short detection that marks every match. "Stop detecting"
+   asks first, like Render's Cancel (ruling R8).
+   Round 16: the tools are a vertical rail on the frame's left edge (R5); clicking the active tool again or Esc turns
+   it off ("no tool": clicks only select) (R7); the direction pill sits in a thin band above the picture and also shows
+   what a click on the frame just did (R7); hovering an object (or focusing its number) shows "<name> · N% found". */
 
 type Box = [number, number, number, number];
 interface DetObj {
   id: number; name: string; box: Box; shape: Shape; gaps: Gap[]; color: SceneObject['color'];
   partial?: number; pending?: boolean; fresh?: boolean;
 }
-type Mode = 'pick' | 'add' | 'sub';
+/** pick = Select or add, add = + Add area, sub = − Remove area, none = no tool (clicks only select) */
+type Mode = 'pick' | 'add' | 'sub' | 'none';
 type Tool = 'auto' | 'rect' | 'free';
 
 const DUR = CLIP.seconds, FRAMES = CLIP.frames, RUN_MS = 7000, SCAN_MS = 1600, SNAP = .5;
@@ -65,10 +73,11 @@ function initial(objects: SceneObject[]): DetObj[] {
   });
 }
 
-const TOOLS: { k: Tool; label: string; icon: ReactNode }[] = [
-  { k: 'auto', label: 'Auto', icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 20 10-10M14 4v3M18.5 5.5l-2 2M20 10h-3M12 7l3 3" /></svg> },
-  { k: 'rect', label: 'Rectangle', icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5" /></svg> },
-  { k: 'free', label: 'Free shape', icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 17 8 6l7 3 4 8-9 2z" /><circle cx="5" cy="17" r="1.6" fill="currentColor" /></svg> },
+/** label = the accessible name and tooltip, short = the visible name under the icon in the rail (round 16 follow-up) */
+const TOOLS: { k: Tool; label: string; short: string; icon: ReactNode }[] = [
+  { k: 'auto', label: 'Auto', short: 'Auto', icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 20 10-10M14 4v3M18.5 5.5l-2 2M20 10h-3M12 7l3 3" /></svg> },
+  { k: 'rect', label: 'Box (rectangle)', short: 'Box', icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1.5" /></svg> },
+  { k: 'free', label: 'Free shape', short: 'Free', icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 17 8 6l7 3 4 8-9 2z" /><circle cx="5" cy="17" r="1.6" fill="currentColor" /></svg> },
 ];
 
 export default function Detect() {
@@ -87,6 +96,11 @@ export default function Detect() {
   const [confirming, setConfirming] = useState(false);
   const [scan, setScan] = useState<{ key: number; word: string } | null>(null);
   const [hover, setHover] = useState<{ obj: number | null; region: RegionId | null }>({ obj: null, region: null });
+  const [focusObj, setFocusObj] = useState<number | null>(null); // the object whose number has keyboard focus
+  const [lastLbl, setLastLbl] = useState<number | null>(null); // where the hover label was last, so it fades out in place
+  // what a click on the frame just did, shown in the direction pill for a moment (the panel's status keeps Undo)
+  const [flash, setFlash] = useState<{ k: number; text: string } | null>(null);
+  const flashT = useRef(0);
   const [draft, setDraft] = useState<number[]>([]); // Free shape points so far (scene units)
   const [closing, setClosing] = useState<{ k: number; pts: number[] } | null>(null);
   const stopBtn = useRef<HTMLButtonElement>(null);
@@ -99,15 +113,18 @@ export default function Detect() {
   const nextId = useRef(Math.max(5, ...objs.map(o => o.id)) + 1);
   const frame = useRef<HTMLDivElement>(null);
   const lanesBox = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const liveRect = useRef<SVGRectElement>(null), liveLine = useRef<SVGLineElement>(null);
   const drag = useRef<{ id: number; x0: number; y0: number; cx: number; cy: number; moved: boolean; touch: boolean } | null>(null);
   const draftRef = useRef<number[]>([]);
   const scanTimer = useRef(0);
   const timers = useRef<number[]>([]);
-  useEffect(() => () => { timers.current.forEach(id => window.clearTimeout(id)); window.clearTimeout(scanTimer.current); }, []);
+  useEffect(() => () => { timers.current.forEach(id => window.clearTimeout(id)); window.clearTimeout(scanTimer.current); window.clearTimeout(flashT.current); }, []);
   const running = phase === 'running';
   const t = running ? Math.min(.999, prog) : head;
   const drawing = mode === 'add' && tool !== 'auto';
+  /** a drag draws a box: + Add area's Rectangle, and − Remove area (a click there removes at the point) */
+  const boxing = (mode === 'add' && tool === 'rect') || mode === 'sub';
 
   useEffect(() => { flow.autoDetect = false; }, []);
 
@@ -138,14 +155,20 @@ export default function Detect() {
     return () => cancelAnimationFrame(raf);
   }, [phase, runKey, finish]);
 
-  const say = (node: ReactNode) => setStatus(node);
+  /** The panel's status line; `pill` also shows a short plain version over the frame for 3.5 s (a frame action's result). */
+  const say = (node: ReactNode, pill?: string) => {
+    setStatus(node);
+    window.clearTimeout(flashT.current);
+    if (pill) { const k = nextKey(); setFlash({ k, text: pill }); flashT.current = window.setTimeout(() => setFlash(f => (f?.k === k ? null : f)), 3500); }
+    else setFlash(null);
+  };
   const undoLink = (fn: () => void) => {
     undoRef.current = fn;
     return <button className="lnk" type="button" onClick={() => { const f = undoRef.current; undoRef.current = null; setStatus(null); f?.(); }}>Undo</button>;
   };
   const clearDraft = useCallback(() => { draftRef.current = []; setDraft([]); drag.current = null; }, []);
-  // switching tools or modes drops a half-drawn shape
-  const chooseMode = (m: Mode) => { if (m !== mode) clearDraft(); setMode(m); };
+  // switching tools or modes drops a half-drawn shape; choosing the tool that is on turns it off (no tool, round 16 R7)
+  const chooseMode = (m: Mode) => { clearDraft(); setFlash(null); setMode(m === mode ? 'none' : m); };
   const chooseTool = (k: Tool) => { if (k !== tool) clearDraft(); setTool(k); };
 
   /* ---------- add by name: a short detection over the frame ---------- */
@@ -191,6 +214,31 @@ export default function Detect() {
     return () => window.clearTimeout(id);
   }, [phase]);
 
+  // the selected row stays in view inside the list (a selection made on the frame or by add by name)
+  useEffect(() => {
+    const box = listRef.current, row = box?.querySelector('.orow.sel');
+    if (!box || !row || box.scrollHeight <= box.clientHeight) return;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop -= b.top - r.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+  }, [sel]);
+  // edge fades on the list, as in Colorize: only on the side(s) with more rows to scroll to
+  useEffect(() => {
+    const box = listRef.current;
+    if (!box) return;
+    const mark = () => {
+      const t = box.scrollTop > 1, b = box.scrollTop + box.clientHeight < box.scrollHeight - 1;
+      const f = (t ? 't' : '') + (b ? 'b' : '');
+      if (f) box.dataset.fade = f; else delete box.dataset.fade;
+    };
+    mark();
+    const ro = new ResizeObserver(mark);
+    ro.observe(box);
+    if (box.firstElementChild) ro.observe(box.firstElementChild);
+    box.addEventListener('scroll', mark, { passive: true });
+    return () => { ro.disconnect(); box.removeEventListener('scroll', mark); };
+  }, []);
+
   const toLanesEnd = () => requestAnimationFrame(() => { const l = lanesBox.current?.querySelector('.lanes'); if (l) l.scrollTop = l.scrollHeight; });
   const remove = (id: number) => {
     const i = objs.findIndex(o => o.id === id);
@@ -207,7 +255,7 @@ export default function Detect() {
   const rename = (id: number, name: string) => setObjs(list => list.map(o => (o.id === id ? { ...o, name: [...name.trim()].slice(0, LIMITS.label).join('') || o.name } : o)));
 
   const dot = (x: number, y: number, add: boolean) => {
-    const k = Date.now() + Math.random();
+    const k = nextKey();
     setDots(d => [...d, { k, x, y, add }]);
     timers.current.push(window.setTimeout(() => setDots(d => d.filter(q => q.k !== k)), 1900));
   };
@@ -220,11 +268,11 @@ export default function Detect() {
     if (g) {
       const next = { ...o, gaps: o.gaps.filter(x => x !== g) };
       setObjs(list => list.map(x => (x.id === o.id ? next : x)));
-      say(<span>Added {o.name} back from {fmt(g[0] * DUR)} to {fmt(g[1] * DUR)}. Now found in {pct(next)}% of frames.</span>);
+      say(<span>Added {o.name} back from {fmt(g[0] * DUR)} to {fmt(g[1] * DUR)}. Now found in {pct(next)}% of frames.</span>, `Added ${o.name} back here`);
     } else if (o.partial) {
       setObjs(list => list.map(x => (x.id === o.id ? { ...x, partial: 0 } : x)));
-      say(<span>Added the rest of {o.name}. The fix carries through the clip.</span>);
-    } else say(<span>{o.name} is already found on this frame, edges and all.</span>);
+      say(<span>Added the rest of {o.name}. The fix carries through the clip.</span>, `Added the rest of ${o.name}`);
+    } else say(<span>{o.name} is already found on this frame, edges and all.</span>, `${o.name} is already found on this frame`);
   };
   /** Mark a region of the scene as a new object (or reach the object that already marks it). */
   const addRegion = (r: Region, how: 'click' | 'snap') => {
@@ -238,7 +286,7 @@ export default function Detect() {
     const gaps = r.gaps.filter(g => !(head >= g[0] && head < g[1])).map(g => [...g] as Gap);
     setObjs(list => [...list, { id, name: r.label, box: [...r.box] as Box, shape: { kind: 'region', id: r.id }, gaps, color: null, fresh: true }]);
     setSel(id);
-    say(<span>Added {r.label}. {how === 'snap' ? 'Your shape snapped to its edges.' : 'MoodPlay found its edges.'} {undoLink(() => setObjs(list => list.filter(o => o.id !== id)))}</span>);
+    say(<span>Added {r.label}. {how === 'snap' ? 'Your shape snapped to its edges.' : 'MoodPlay found its edges.'} {undoLink(() => setObjs(list => list.filter(o => o.id !== id)))}</span>, `Added ${r.label}`);
     toLanesEnd();
   };
   const addCustom = (pts: number[]) => {
@@ -248,37 +296,52 @@ export default function Detect() {
     const id = nextId.current++, shape: Shape = { kind: 'poly', pts }, name = 'Area ' + k;
     setObjs(list => [...list, { id, name, box: shapeBox(shape), shape, gaps: [], color: null, fresh: true }]);
     setSel(id);
-    say(<span>Added {name} with the shape you drew. Rename it so you can find it later. {undoLink(() => setObjs(list => list.filter(o => o.id !== id)))}</span>);
+    say(<span>Added {name} with the shape you drew. Rename it so you can find it later. {undoLink(() => setObjs(list => list.filter(o => o.id !== id)))}</span>, `Added ${name}`);
     toLanesEnd();
   };
   /** A drawn rectangle or free shape: snap to the thing it mostly covers, or keep it as drawn. */
   const finishShape = (raw: number[]) => {
     const pts = boundPoly(raw);
     const m = pts ? maskOf({ kind: 'poly', pts }) : null;
-    if (!pts || !m || areaOf(m) < 3) { say(<span>That shape is too small to mark. Draw a larger one.</span>); return; }
+    if (!pts || !m || areaOf(m) < 3) { say(<span>That shape is too small to mark. Draw a larger one.</span>, 'That shape is too small. Draw a larger one'); return; }
     const best = snapRegion(m);
     if (best && best.score >= SNAP) addRegion(best.region, 'snap');
     else addCustom(pts);
   };
-  /** − Remove area: take the selected object out of the frames around the playhead (one second). */
+  /** − Remove area: take an object out of the frames around the playhead (one second). */
   const removeAtHead = (o: DetObj) => {
+    setSel(o.id);
     const a = Math.max(0, head - 1 / 24), b = Math.min(1, head + 1 / 24);
     let lo = a, hi = b;
     const rest = o.gaps.filter(g => { if (g[1] < a || g[0] > b) return true; lo = Math.min(lo, g[0]); hi = Math.max(hi, g[1]); return false; });
     const next = { ...o, gaps: [...rest, [lo, hi] as Gap].sort((x, y) => x[0] - y[0]) };
     setObjs(list => list.map(x => (x.id === o.id ? next : x)));
-    say(<span>Removed {o.name} from {fmt(lo * DUR)} to {fmt(hi * DUR)}. Its lane shows the gap.</span>);
+    say(<span>Removed {o.name} from {fmt(lo * DUR)} to {fmt(hi * DUR)}. Its lane shows the gap.</span>, `Removed ${o.name} from this frame`);
   };
-  const background = (r: Region | null) => say(<span>{r ? `That’s the ${r.label.toLowerCase()}, which stays in the background.` : 'Nothing to mark there.'} To mark part of it, choose + Add area, then Rectangle or Free shape.</span>);
+  const nothingToRemove = () => say(<span>Nothing to remove there. Click an object, or drag across part of one.</span>, 'Nothing to remove there. Click an object, or drag across one');
+  /** − Remove area with a dragged box: the selected object when the box covers it (at least half as much as any other),
+   *  else the object it covers most; nothing covered, nothing changes. */
+  const removeDrawn = (raw: number[]) => {
+    const pts = boundPoly(raw), m = pts ? maskOf({ kind: 'poly', pts }) : null;
+    if (!m || areaOf(m) < 3) { nothingToRemove(); return; }
+    const cover = (o: DetObj) => { const om = maskOf(o.shape); let n = 0; for (let i = 0; i < m.length; i++) n += m[i] & om[i]; return n; };
+    const scored = objs.filter(o => !o.pending).map(o => ({ o, n: cover(o) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+    if (!scored.length) { nothingToRemove(); return; }
+    const mine = scored.find(x => x.o.id === sel);
+    removeAtHead(mine && mine.n * 2 >= scored[0].n ? mine.o : scored[0].o);
+  };
+  const background = (r: Region | null) => say(<span>{r ? `That’s the ${r.label.toLowerCase()}, which stays in the background.` : 'Nothing to mark there.'} To mark part of it, choose + Add area, then Box or Free shape.</span>,
+    r ? `That’s the ${r.label.toLowerCase()}, which stays in the background` : 'Nothing to mark there');
 
   /** A click or tap on the frame at scene point (x, y); px/py = frame pixels, for the feedback dot. */
   const tapAt = (x: number, y: number, px: number, py: number) => {
     const selObj = objs.find(o => o.id === sel) ?? null;
     if (mode === 'sub') {
-      if (!selObj) return;
-      if (inShape(selObj.shape, x, y)) { dot(px, py, false); removeAtHead(selObj); return; }
-      const other = hitObject(objs, x, y);
-      say(<span>{other ? `That’s ${other.name}, not ${selObj.name}. Select ${other.name} first to remove it here.` : `That isn’t part of ${selObj.name}, so nothing changed.`}</span>);
+      // the object under the click: the selected one when the click is on it, else whichever is there (no selection
+      // needed, round 16 R3)
+      const o = selObj && !selObj.pending && inShape(selObj.shape, x, y) ? selObj : hitObject(objs.filter(q => !q.pending), x, y);
+      if (!o) { nothingToRemove(); return; }
+      dot(px, py, false); removeAtHead(o);
       return;
     }
     const o = hitObject(objs, x, y);
@@ -286,6 +349,7 @@ export default function Detect() {
       if (mode === 'add') { dot(px, py, true); fixObject(o); } else setSel(o.id);
       return;
     }
+    if (mode === 'none') { say(<span>Nothing is marked there. Choose Select or add, or + Add area, to mark it.</span>, 'Nothing is marked there. Pick a tool to mark it'); return; }
     const r = hitRegion(x, y);
     if (r?.detectable) addRegion(r, 'click');
     else background(r);
@@ -299,7 +363,7 @@ export default function Detect() {
   const closeDraft = () => {
     const pts = draftRef.current;
     if (pts.length < 6) return;
-    const k = Date.now();
+    const k = nextKey();
     setClosing({ k, pts });
     timers.current.push(window.setTimeout(() => setClosing(c => (c?.k === k ? null : c)), 240));
     clearDraft();
@@ -313,14 +377,14 @@ export default function Detect() {
     if (drag.current) return; // a second finger while drawing is ignored
     const p = toScene(e);
     drag.current = { id: e.pointerId, x0: p.x, y0: p.y, cx: e.clientX, cy: e.clientY, moved: false, touch: e.pointerType === 'touch' };
-    if (drawing) { e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); }
+    if (drawing || mode === 'sub') { e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); }
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     if (busy) return;
     const p = toScene(e), d = drag.current;
     if (d && d.id === e.pointerId && !d.moved && Math.hypot(e.clientX - d.cx, e.clientY - d.cy) > 6) d.moved = true;
     // track phase: the live rectangle and the line to the pointer follow 1:1, written straight to the SVG (no re-render)
-    if (mode === 'add' && tool === 'rect' && d?.moved && liveRect.current) {
+    if (boxing && d?.moved && liveRect.current) {
       const r = liveRect.current;
       r.setAttribute('x', String(Math.min(d.x0, p.x))); r.setAttribute('y', String(Math.min(d.y0, p.y)));
       r.setAttribute('width', String(Math.abs(p.x - d.x0))); r.setAttribute('height', String(Math.abs(p.y - d.y0)));
@@ -342,9 +406,9 @@ export default function Detect() {
     // hover (mouse and pen): the object under the pointer, or the unmarked thing a click would add
     if (!drawing && e.pointerType !== 'touch') {
       const o = hitObject(objs, p.x, p.y);
-      const r = o || mode === 'sub' ? null : hitRegion(p.x, p.y);
+      const r = o || mode === 'sub' || mode === 'none' ? null : hitRegion(p.x, p.y);
       const next = { obj: o?.id ?? null, region: r?.detectable ? r.id : null };
-      if (next.obj !== hover.obj || next.region !== hover.region) setHover(next);
+      if (next.obj !== hover.obj || next.region !== hover.region) { setHover(next); if (next.obj != null) setLastLbl(next.obj); }
     }
   };
   const onUp = (e: RPointerEvent<HTMLDivElement>) => {
@@ -353,6 +417,11 @@ export default function Detect() {
     drag.current = null;
     if (busy) return;
     const p = toScene(e);
+    if (mode === 'sub' && d.moved) {
+      if (liveRect.current) liveRect.current.style.display = 'none';
+      removeDrawn([Math.min(d.x0, p.x), Math.min(d.y0, p.y), Math.max(d.x0, p.x), Math.min(d.y0, p.y), Math.max(d.x0, p.x), Math.max(d.y0, p.y), Math.min(d.x0, p.x), Math.max(d.y0, p.y)]);
+      return;
+    }
     if (mode === 'add' && tool === 'rect') {
       if (liveRect.current) liveRect.current.style.display = 'none';
       if (!d.moved) { say(<span>Drag across the frame to draw a rectangle.</span>); return; }
@@ -376,9 +445,9 @@ export default function Detect() {
 
   /** Keyboard on an object's outline button (pointer clicks go to the frame): the current tool on that object. */
   const keyObject = (o: DetObj) => {
-    if (mode === 'pick') setSel(o.id);
-    else if (mode === 'add') fixObject(o);
-    else { setSel(o.id); removeAtHead(o); }
+    if (mode === 'add') fixObject(o);
+    else if (mode === 'sub') removeAtHead(o);
+    else setSel(o.id);
   };
 
   /* ---------- add by name ---------- */
@@ -422,7 +491,7 @@ export default function Detect() {
       report();
       return;
     }
-    const key = Date.now();
+    const key = nextKey();
     setObjs(list => [...list, ...added]);
     if (added.length) { setSel(added[0].id); toLanesEnd(); }
     setScan({ key, word });
@@ -437,7 +506,11 @@ export default function Detect() {
     keys.current = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const drafting = draftRef.current.length > 0;
-      if (e.key === 'Escape') { if (drafting) { e.preventDefault(); clearDraft(); } else setMode(m => (m !== 'pick' ? 'pick' : m)); }
+      if (e.key === 'Escape') {
+        // a showing tool tooltip hides too (WCAG 1.4.13), until the pointer or focus leaves its button
+        document.querySelectorAll<HTMLElement>('.sp-detect .drail button').forEach(b => { if (b === document.activeElement || b.matches(':hover')) b.dataset.tipoff = ''; });
+        if (drafting) { e.preventDefault(); clearDraft(); } else { setMode('none'); setFlash(null); }
+      }
       else if (e.key === 'Enter' && drafting && !onControl(e.target) && mode === 'add' && tool === 'free' && draftRef.current.length >= 6) { e.preventDefault(); closeDraft(); }
       else if (e.key === 'Backspace' && drafting) { e.preventDefault(); draftRef.current = draftRef.current.slice(0, -2); setDraft(draftRef.current); }
     };
@@ -480,12 +553,27 @@ export default function Detect() {
     if (mode === 'add' && tool === 'rect') return 'Drag a box around the area. It snaps to the edges of what it mostly covers';
     if (mode === 'add' && tool === 'free') return draft.length >= 6 ? (coarse ? 'Tap the first point to close the shape' : 'Click the first point or press Enter to close the shape') : `${coarse ? 'Tap' : 'Click'} around its edges, point by point. ${coarse ? 'Tap' : 'Click'} the first point to close`;
     if (mode === 'add') return selObj && inGap(selObj, head) ? `Click ${selObj.name} on the frame to add it back here` : 'Click an object. MoodPlay finds its edges and adds it';
-    if (mode === 'sub') return selObj ? `Click ${selObj.name} to remove it from this frame` : 'Select an object first';
+    if (mode === 'sub') return `${coarse ? 'Tap' : 'Click'} an object, or drag across part of one, to remove it from this frame`;
+    if (mode === 'none') return `Pick a tool to fix objects. ${coarse ? 'Tapping' : 'Clicking'} an object selects it`;
     if (!selObj) return 'Click an object to select it, or click something unmarked to add it';
     if (selObj.partial && !inGap(selObj, head)) return `${selObj.name} is partly found. Choose + Add area, then click the missing part`;
     if (inGap(selObj, head)) return `${selObj.name} isn’t found on this frame. Choose + Add area, then click it`;
     return 'Click an object to select it. + Add area marks more, − Remove area takes the selected one out of this frame';
   })();
+  /* the hover label (round 16 R7): "<name> · N% found" over the object under the pointer or whose number has focus. It
+     sits above the object's top-left corner (its top-right when the object is in the right half), kept inside the
+     frame (cqw = the frame's width; 1 scene unit = 1/21 cqw). Its hide waits 80 ms (CSS), so passing between two
+     objects never blinks it. */
+  const lblId = running || scan || drawing ? null : hover.obj ?? focusObj;
+  const lblObj = objs.find(o => o.id === (lblId ?? lastLbl) && !o.pending) ?? null;
+  const lbl = lblObj ? (() => {
+    const b = shapeBox(lblObj.shape), right = (b[0] + b[2]) / 2 > 1050, top = `max(4px, calc(${b[1] / 21}cqw - 44px))`;
+    const edge = right ? `max(4px, ${(2100 - b[2]) / 21}cqw)` : `max(4px, calc(${b[0] / 21}cqw - 12px))`;
+    const style: CSSProperties = right ? { right: edge, top, maxWidth: `calc(100cqw - ${edge} - 4px)` } : { left: edge, top, maxWidth: `calc(100cqw - ${edge} - 4px)` };
+    return { name: lblObj.name, pct: pct(lblObj), right, style };
+  })() : null;
+  const lblOn = lblId != null && !!lbl;
+  const tipBack = (e: { currentTarget: HTMLElement }) => { delete e.currentTarget.dataset.tipoff; };
   const p100 = Math.round(prog * 100), f = Math.min(FRAMES, Math.floor(prog * FRAMES) + 1), left = Math.ceil((1 - prog) * 70);
   const seen = (o: DetObj) => !running || prog >= firstSeen(o);
   const cand = hover.region && !drawing ? REGION[hover.region] : null;
@@ -524,7 +612,34 @@ export default function Detect() {
       <main className="sp sp-detect" data-state={running ? 'running' : 'ready'} style={{ '--scan': SCAN_MS + 'ms' } as CSSProperties}>
         <section className="sp-stage" aria-label="Frame and tracking">
           <div className="viewer dviewer" data-tour="tut_frame_tools">
-            <div ref={frame} className={'dframe' + (drawing ? ' drawing' : '') + (cand || hover.obj != null ? ' over' : '')} id="frame"
+            {/* the tool rail on the frame's left edge (round 16 R5): the three tools, then the shape choice under + Add area */}
+            <div className="drail">
+              <div className="tools" role="toolbar" aria-label="Frame tools" aria-orientation="vertical">
+                <button type="button" aria-pressed={mode === 'pick'} onClick={() => chooseMode('pick')} aria-label="Select or add" onMouseLeave={tipBack} onBlur={tipBack}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z" /></svg><span className="sl" aria-hidden="true">Select</span><span className="tt" aria-hidden="true">Select or add</span></button>
+                <button type="button" aria-pressed={mode === 'add'} onClick={() => chooseMode('add')} aria-label="Add area" onMouseLeave={tipBack} onBlur={tipBack}><span className="k" aria-hidden="true">+</span><span className="sl" aria-hidden="true">Add</span><span className="tt" aria-hidden="true">Add area</span></button>
+                <button type="button" aria-pressed={mode === 'sub'} onClick={() => chooseMode('sub')} aria-label="Remove area" onMouseLeave={tipBack} onBlur={tipBack}><span className="k" aria-hidden="true">−</span><span className="sl" aria-hidden="true">Remove</span><span className="tt" aria-hidden="true">Remove area</span></button>
+              </div>
+              {mode === 'add' ? (
+                <div className="shapes" role="radiogroup" aria-label="Area shape">
+                  {TOOLS.map(x => (
+                    <button key={x.k} type="button" role="radio" aria-checked={tool === x.k} tabIndex={tool === x.k ? 0 : -1} aria-label={x.label}
+                      aria-describedby={x.k === 'free' ? 'freeNote' : undefined} onClick={() => chooseTool(x.k)} onKeyDown={onToolKey} onMouseLeave={tipBack} onBlur={tipBack}>
+                      {x.icon}<span className="sl" aria-hidden="true">{x.short}</span><span className="tt" aria-hidden="true">{x.label}</span>
+                    </button>
+                  ))}
+                  <span id="freeNote" className="sr">Free shape needs a mouse, pen or touch. With a keyboard, use Auto on an object’s outline, or add an object by name.</span>
+                </div>
+              ) : null}
+            </div>
+            {/* the direction pill, in a thin band above the picture so it never covers it (round 16 R7) */}
+            <div className="dband">
+              <div className={'vhint' + (drawing ? ' drawhint' : '') + (flash ? ' said' : '')} aria-live="polite">
+                {flash ? <span key={flash.k} className="vsaid" aria-hidden="true">{flash.text}</span> : hint}
+              </div>
+            </div>
+            <div className="dcell">
+            <div ref={frame} className={'dframe' + (drawing || boxing ? ' drawing' : '') + (cand || hover.obj != null ? ' over' : '')} id="frame"
               onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel} onPointerLeave={onLeave}>
               <Scene variant="gray" videoSrc={current?.videoSrc} />
               <svg className="oshapes" viewBox="0 0 2100 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -553,8 +668,8 @@ export default function Detect() {
                     <button key={o.id} type="button" tabIndex={running || o.pending ? -1 : 0}
                       className={'obox' + (isSel ? ' sel' : '') + (found ? '' : ' gone')}
                       style={{ left: P(b[0], 2100), top: P(b[1], 900), width: P(b[2] - b[0], 2100), height: P(h, 900) }}
-                      aria-label={o.name + (o.partial ? ', partly found' : '') + (isSel ? ', selected' : '')}
-                      onClick={() => keyObject(o)}>
+                      aria-label={o.name + (o.partial ? ', partly found' : '') + `, found in ${pct(o)}% of frames` + (isSel ? ', selected' : '')}
+                      onClick={() => keyObject(o)} onFocus={() => { setFocusObj(o.id); setLastLbl(o.id); }} onBlur={() => setFocusObj(f => (f === o.id ? null : f))}>
                       <span className={'obj' + (isSel ? ' sel' : '')} style={badgeAt(b)}>{o.id}</span>
                       {/* the tag reads to the badge's right, or to its left when the object sits in the frame's right half */}
                       {o.partial ? <span className={'tag' + (b[0] > 1050 ? ' l' : '')}>Partly found</span> : null}
@@ -566,24 +681,12 @@ export default function Detect() {
               {dots.map(d => <span key={d.k} className={'ddot ' + (d.add ? 'add' : 'sub')} style={{ left: d.x, top: d.y }} aria-hidden="true">{d.add ? '+' : '−'}</span>)}
               <div className="scanline" aria-hidden="true" />
               <span className="chip runtag">Frame {n(f)} of {n(FRAMES)}</span>
-              <div className="tools" role="toolbar" aria-label="Frame tools">
-                <button type="button" aria-pressed={mode === 'pick'} onClick={() => chooseMode('pick')} aria-label="Select or add">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z" /></svg><span className="tt">Select or add</span></button>
-                <button type="button" aria-pressed={mode === 'add'} onClick={() => chooseMode('add')} aria-label="Add area" title="Mark an area: Auto finds an object's edges, or draw a rectangle or a free shape"><span className="k" aria-hidden="true">+</span><span className="tt">Add area</span></button>
-                <button type="button" aria-pressed={mode === 'sub'} disabled={!selObj} onClick={() => chooseMode('sub')} aria-label="Remove area" title="Click the selected object to remove it from this frame"><span className="k" aria-hidden="true">−</span><span className="tt">Remove area</span></button>
-              </div>
-              {mode === 'add' ? (
-                <div className="shapes" role="radiogroup" aria-label="Area shape">
-                  {TOOLS.map(x => (
-                    <button key={x.k} type="button" role="radio" aria-checked={tool === x.k} tabIndex={tool === x.k ? 0 : -1} aria-label={x.label} title={x.label}
-                      aria-describedby={x.k === 'free' ? 'freeNote' : undefined} onClick={() => chooseTool(x.k)} onKeyDown={onToolKey}>
-                      {x.icon}<span className="tt">{x.label}</span>
-                    </button>
-                  ))}
-                  <span id="freeNote" className="sr">Free shape needs a mouse, pen or touch. With a keyboard, use Auto on an object’s outline, or add an object by name.</span>
-                </div>
+              {lbl ? (
+                <span className={'hovlbl' + (lblOn ? ' on' : '') + (lbl.right ? ' r' : '')} style={lbl.style} aria-hidden="true">
+                  <b>{lbl.name}</b><span className="pc"> · {lbl.pct}% found</span>
+                </span>
               ) : null}
-              <div className={'vhint' + (drawing ? ' drawhint' : '')} aria-live="polite">{hint}</div>
+            </div>
             </div>
           </div>
 
@@ -601,6 +704,8 @@ export default function Detect() {
                   <p>Rename, remove or fix any object.</p>
                 </div></div>
                 <div role="status">{status && <div className="status">{status}</div>}</div>
+                {/* only the list scrolls (round 16 R6, like Colorize's colour panel): Add an object by name and Continue stay in view */}
+                <div className="oscroll" ref={listRef}>
                 <ul className="olist">
                   {objs.map(o => {
                     const p = pct(o), low = p < 60, isSel = o.id === sel, b = shapeBox(o.shape);
@@ -614,7 +719,7 @@ export default function Detect() {
                             onFocus={() => setSel(o.id)} onBlur={e => rename(o.id, e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                           <span className={'found' + (low && !o.pending ? ' low' : '')}>
-                            {o.pending ? 'Looking for it…' : <>Found in {p}% of frames{o.gaps.length > 0 && low && <>. <button className="lnk" type="button" onClick={e => { e.stopPropagation(); jumpGap(o.id, o.gaps[0]); }}>{o.gaps.length === 1 ? 'Check gap' : 'Check ' + o.gaps.length + ' gaps'}</button></>}</>}
+                            {o.pending ? 'Looking for it…' : <>Found in {p}% of frames</>}
                           </span>
                         </span>
                         <button className="rm" type="button" aria-label={'Remove ' + o.name} disabled={o.pending} onClick={e => { e.stopPropagation(); remove(o.id); }}>
@@ -624,6 +729,7 @@ export default function Detect() {
                     );
                   })}
                 </ul>
+                </div>
                 <form className="addname" id="addForm" autoComplete="off" onSubmit={addByName} data-tour="tut_add_by_name">
                   <label htmlFor="addIn">Add an object by name</label>
                   <div className="addrow">

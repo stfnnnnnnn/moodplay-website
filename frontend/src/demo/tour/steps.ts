@@ -67,7 +67,7 @@ export const STEPS: TourStep[] = [
   { page: 'detect', screens: ['detect'], sel: T('tut_lanes'), kind: 'act', act: T('tut_lanes') + ' [data-o="5"] ' + T('tut_gap'), place: 'top',
     t: 'One lane per object', b: 'Each bar shows where an object was found. Pink gaps are where it went missing.', doIt: 'Click the first gap in lane 5 to jump there' },
   { page: 'detect', screens: ['detect'], sel: T('tut_frame_tools'), kind: 'try', place: 'right left',
-    t: 'Fix an object with + and −', b: 'Jumping to a gap turns on + Add area, so clicking Person 3 on the frame adds it back. Auto finds its edges, or draw a Rectangle or Free shape. − Remove area takes it out of this frame.' },
+    t: 'Fix an object with + and −', b: 'Jumping to a gap turns on + Add area, so clicking Person 3 on the frame adds it back. Auto finds its edges, or draw a Box or Free shape. − Remove area takes it out of this frame.' },
   { page: 'detect', screens: ['detect'], sel: T('tut_add_by_name'), kind: 'try', place: 'left',
     t: 'Add something it missed', b: 'Type a name, like building, and MoodPlay looks for it in every frame and marks each one it finds. You can also click it on the frame.' },
   { page: 'detect', screens: ['detect'], sel: T('btn_to_colorize'), kind: 'nav', act: T('btn_to_colorize'), place: 'left top',
@@ -103,7 +103,8 @@ export const STEPS: TourStep[] = [
 
   { page: 'projects', screens: ['projects'], sel: T('tut_projects_grid'), kind: 'try', partial: true, place: 'right left bottom',
     t: 'Your library', b: 'Every video you start lands here, marked Finished or In progress. Select one to see its details beside the grid.' },
-  { page: 'projects', screens: ['project'], sel: T('tut_project_runs'), kind: 'look', partial: true, place: 'left',
+  // the newest render's row, whole (round 16 R9): the card goes above or below it, never over its preview
+  { page: 'projects', screens: ['project'], sel: T('tut_project_runs'), kind: 'look', partial: true, place: 'top bottom left right',
     t: 'Every render, kept', b: 'Each render keeps its mood and its video to download again. Open at step reopens the project at Upload, Detect, Colorize, Mood or Results.' },
   { page: 'projects', screens: ['project', 'projects'], sel: null, kind: 'look', place: '', end: true,
     t: 'You’re ready', b: 'That’s the whole flow: upload, detect, colorize, pick a mood, render. Now try it with a clip of your own.' },

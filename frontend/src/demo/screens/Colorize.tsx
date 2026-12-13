@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react';
 import './steps.css';
 import './colorize.css';
 import { TopBar } from '../chrome/TopBar';
@@ -55,6 +55,10 @@ export default function Colorize() {
   const tip = useSwatchTip();
   const [at, setAt] = useState(48); // the filmstrip frame shown in the header (the viewer itself is one still)
   const [hov, setHov] = useState<number | null>(null); // the object under the mouse (pen too), outlined in blue
+  // the hover label (round 16, as on Detect): the object under the pointer, or whose list row has keyboard focus
+  const [focusObj, setFocusObj] = useState<number | null>(null);
+  const [lastLbl, setLastLbl] = useState<number | null>(null); // where the label was last, so it fades out in place
+  const frameRef = useRef<HTMLDivElement>(null), lblRef = useRef<HTMLSpanElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // a pick on the frame brings its row into view inside the scrolling list (never scrolls the page)
   useEffect(() => {
@@ -130,8 +134,37 @@ export default function Colorize() {
   const onFrameMove = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'touch') return;
     const id = hitAt(e)?.id ?? null;
-    if (id !== hov) setHov(id);
+    if (id !== hov) { setHov(id); if (id != null) setLastLbl(id); }
   };
+  /* The label sits above the object's number (left-aligned, or right-aligned in the frame's right half), else under the
+     object, else just inside its top; always inside the frame, and never over the selected object's pink ring (its box,
+     padded for the stroke). Placed in px after layout, from the label's measured size. */
+  const lblId = hold.held ? null : hov ?? focusObj;
+  const lblObj = shown.find(o => o.id === (lblId ?? lastLbl)) ?? null;
+  const lblPlace = useCallback(() => {
+    const el = lblRef.current, fr = frameRef.current, o = lblObj;
+    if (!el || !fr || !o) return;
+    const W = fr.clientWidth, H = fr.clientHeight, w = el.offsetWidth, h = el.offsetHeight;
+    const px = (x: number) => ((x - CX) / CW) * W, py = (y: number) => (y / CH) * H;
+    const top0 = (q: SceneObject) => (q.id === 5 ? Math.max(q.box[1], 424) : q.box[1]);
+    const [x0, , x1, y1] = o.box, y0 = top0(o), right = (x0 + x1) / 2 > CX + CW / 2;
+    const left = Math.max(4, Math.min(W - 4 - w, right ? px(x1) - w : px(x0) - 10));
+    const s = objects.find(q => q.id === sel);
+    const ringBox = s && s.id !== o.id ? { l: px(s.box[0]) - 8, t: py(top0(s)) - 8, r: px(s.box[2]) + 8, b: py(s.box[3]) + 8 } : null;
+    const clear = (t: number) => !ringBox || left + w <= ringBox.l || left >= ringBox.r || t + h <= ringBox.t || t >= ringBox.b;
+    const fit = (t: number) => t >= 4 && t + h <= H - 4;
+    const tops = [py(y0) - 16 - h, py(y1) + 8, py(y0) + 18].filter(fit);
+    const t = tops.find(clear) ?? tops[0] ?? Math.max(4, Math.min(H - 4 - h, py(y0) - 16 - h));
+    el.style.left = Math.round(left) + 'px'; el.style.top = Math.round(t) + 'px';
+  }, [lblObj, objects, sel]);
+  useLayoutEffect(() => { lblPlace(); }, [lblPlace]);
+  useEffect(() => {
+    const fr = frameRef.current;
+    if (!fr) return;
+    const ro = new ResizeObserver(() => lblPlace());
+    ro.observe(fr);
+    return () => ro.disconnect();
+  }, [lblPlace]);
   const ring = cur ? shaped.find(o => o.id === cur.id) : null, over = hov != null && hov !== sel ? shaped.find(o => o.id === hov) : null;
   const maskOf = (o: { shape: SceneObject['shape'] }) => (o.shape.kind === 'region' ? maskUrl('cm', o.shape.id) : undefined);
 
@@ -145,8 +178,9 @@ export default function Colorize() {
       <main className={'sp sp-colorize' + (hold.held ? ' holding' : '')}>
         <section className="sp-stage" aria-label="Frame viewer">
           <div className="viewer cviewer">
-            <div className="vbar"><span>Click an object to select it. Its color follows it through every frame.</span><span className="grow" /><span className="chip ochip" aria-hidden="true">Original</span></div>
-            <div className="vin"><div className="cframe" data-tour="tut_frame">
+            {/* the direction pill, in a thin band above the picture, as on Detect (round 16 R8) */}
+            <div className="vbar"><span className="vhint">Click an object to select it. Its color follows it through every frame.</span><span className="chip ochip" aria-hidden="true">Original</span></div>
+            <div className="vin"><div className="cframe" data-tour="tut_frame" ref={frameRef}>
               <div className="lay" role="img" aria-label={`Frame ${at}: ${done} of ${shown.length} objects have a color`}><Scene variant="gray" objects={shown} viewBox={CROP} videoSrc={current?.videoSrc} /></div>
               <div className="lay orig" aria-hidden="true"><Scene variant="gray" viewBox={CROP} /></div>
               <svg className="csel" viewBox={CROP} preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -160,6 +194,11 @@ export default function Colorize() {
                     data-tour={o.id === 5 ? 'tut_select_object' : undefined} onClick={e => { if (e.detail === 0) select(o.id); }} />
                 ))}
               </div>
+              {lblObj ? (
+                <span ref={lblRef} className={'hovlbl' + (lblId != null ? ' on' : '')} aria-hidden="true">
+                  <b>{lblObj.label}</b><span className="pc"> · {status(lblObj)}</span>
+                </span>
+              ) : null}
               <div className="cbadges" aria-hidden="true">
                 {shown.map(o => <span key={o.id} className={'obj cbadge' + (o.id === sel ? ' sel' : '')} style={badgeStyle(o)}>{o.id}</span>)}
               </div>
@@ -180,7 +219,8 @@ export default function Colorize() {
             <ul className="olist" aria-labelledby="objLbl">
               {shown.map(o => (
                 <li key={o.id}>
-                  <button className="orow" type="button" aria-pressed={o.id === sel} aria-label={`${o.label}, ${status(o)}`} onClick={() => select(o.id)}>
+                  <button className="orow" type="button" aria-pressed={o.id === sel} aria-label={`${o.label}, ${status(o)}`} onClick={() => select(o.id)}
+                    onFocus={e => { if (e.currentTarget.matches(':focus-visible')) { setFocusObj(o.id); setLastLbl(o.id); } }} onBlur={() => setFocusObj(f => (f === o.id ? null : f))}>
                     <span className={'obj' + (o.id === sel ? ' sel' : '')}>{o.id}</span><span className="nm">{o.label}</span><span className="st">{status(o)}</span><Swatch o={o} />
                   </button>
                 </li>

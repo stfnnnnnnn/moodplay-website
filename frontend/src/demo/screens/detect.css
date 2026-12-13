@@ -5,15 +5,21 @@
 @keyframes v5-det-close{from{opacity:1}to{opacity:0}}
 .v5 .sp-detect{
   --pw:372px;--lw:128px;
+  /* the viewer (round 16 R5, R7): the tool rail down the left edge, a thin band above the picture for the direction
+     pill, and the picture filling the rest. --rail = the rail's width, --band = the band's height */
+  --rail:62px;--band:38px;
   @media (max-width:1360px){--pw:348px;--lw:112px}
+  @media (pointer:coarse){--rail:62px}
 
   /* viewer */
-  & .dviewer{flex:1;min-height:0;container-type:size;display:grid;place-items:center;padding-top:56px}
-  /* a tall viewer (portrait tablets) is capped at the frame's own height plus the tools band, so band and frame sit
-     together with the lanes right below, instead of floating in dark space (cqw = the stage's width) */
+  & .dviewer{flex:1;min-height:0;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:var(--band) minmax(0,1fr)}
+  /* the viewer is never taller than the picture plus the band (cqw = the stage's width), so there is no dark space
+     above or below it; a short window letterboxes the picture left and right, centred */
   & .sp-stage{container-type:inline-size}
-  @media (min-width:900px){& .dviewer{max-height:calc(100cqw * 900 / 2100 + 56px)}}
-  @media (pointer:coarse) and (min-width:900px){& .dviewer{max-height:calc(100cqw * 900 / 2100 + 62px)}}
+  @media (min-width:900px){& .dviewer{max-height:calc((100cqw - var(--rail)) * 900 / 2100 + var(--band))}}
+  /* a short viewer (small laptop windows) packs the rail tighter, so all six buttons fit beside the picture */
+  @media (min-width:768px){& .dviewer{container:dview / size}}
+  & .dcell{grid-column:2;grid-row:2;min-width:0;min-height:0;container-type:size;display:grid;place-items:center}
   & .dframe{position:relative;width:min(100cqw,233.333cqh);aspect-ratio:2100/900;container-type:inline-size;cursor:crosshair;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   & .dframe.over{cursor:pointer}
   /* Rectangle and Free shape draw with the pointer: no page scroll or zoom while a finger draws */
@@ -62,30 +68,39 @@
   & .ddot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 15px/1 "DM Sans",sans-serif;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:5;animation:v5-sp-dot 1.8s var(--ease) forwards}
   & .ddot.add{background:var(--blue)} & .ddot.sub{background:var(--ink)}
 
-  /* tools, shape choice and hint: solid fills (no backdrop blur; they sit on the dark viewer or a still frame, and the blur cost raster time on first paint) */
-  & .tools{position:absolute;left:0;top:-52px;display:flex;gap:2px;padding:4px;border-radius:999px;background:rgba(14,27,51,.86);transition:opacity .12s var(--ease);z-index:4;cursor:default}
-  & .tools button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:#DCE3EE;font:600 13px "DM Sans",sans-serif;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
-  @media (hover:hover) and (pointer:fine){& .tools button:not(:disabled):hover{background:rgba(255,255,255,.12);color:#fff}}
-  & .tools button:active:not(:disabled){transform:scale(.97)}
+  /* the tool rail: icon buttons in one column, names as tooltips to their right (on hover after a moment, or on
+     keyboard focus; Esc hides one). Pressed = white; none pressed = no tool (clicks only select) */
+  & .drail{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 6px;min-height:0;overflow:visible;z-index:4;cursor:default;transition:opacity .12s var(--ease)}
+  & .tools, & .shapes{display:flex;flex-direction:column;gap:4px}
+  & .shapes{position:relative;padding-top:7px;animation:v5-sp-arrive .18s var(--ease-out) both}
+  & .shapes::before{content:"";position:absolute;left:8px;right:8px;top:0;height:1px;background:rgba(255,255,255,.16)}
+  /* each tool: its icon with a short name under it (Select, Add, Remove; Auto, Box, Free) */
+  & .drail button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:52px;height:44px;padding:0;border-radius:12px;border:0;background:transparent;color:#DCE3EE;font:600 13px "DM Sans",sans-serif;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
+  @media (hover:hover) and (pointer:fine){& .drail button:hover{background:rgba(255,255,255,.12);color:#fff}}
+  & .drail button:active{transform:scale(.96)}
   & .tools button[aria-pressed=true]{background:#fff;color:var(--ink)}
-  & .tools button:disabled{opacity:.45;cursor:not-allowed}
-  & .tools .k{font-size:15px;line-height:1;font-weight:700}
-  /* + Add area's shape choice: a radio group under the tools */
-  & .shapes{position:absolute;right:0;top:-52px;display:flex;gap:2px;padding:4px;border-radius:999px;background:rgba(14,27,51,.86);z-index:4;cursor:default;animation:v5-sp-arrive .18s var(--ease-out) both;transition:opacity .12s var(--ease)}
-  & .shapes button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px;border-radius:999px;border:0;background:transparent;color:#DCE3EE;font:600 12.5px "DM Sans",sans-serif;cursor:pointer;transition:background-color .15s,color .15s,transform .15s var(--ease-out)}
-  @media (hover:hover) and (pointer:fine){& .shapes button:hover{background:rgba(255,255,255,.12);color:#fff}}
-  & .shapes button:active{transform:scale(.97)}
   & .shapes button[aria-checked=true]{background:var(--blue);color:#fff}
-  /* tools left, shape choice right, both above the frame: on a narrower viewer the shape names go first, then the tool names */
-  @container (max-width:720px){& .shapes .tt{display:none} & .shapes button{min-width:40px;justify-content:center}}
-  @container (max-width:520px){& .tools .tt{display:none} & .tools button{min-width:40px;justify-content:center}}
-  & .vhint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 28px);padding:8px 14px;border-radius:999px;background:rgba(14,27,51,.86);color:#fff;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .12s var(--ease);pointer-events:none;z-index:4}
+  & .tools .k{font-size:18px;line-height:16px;font-weight:700}
+  & .drail button svg{flex:none}
+  & .drail .sl{font:600 10.5px/12px "DM Sans",sans-serif;letter-spacing:.01em;white-space:nowrap}
+  & .drail .tt{position:absolute;left:calc(100% + 8px);top:50%;padding:5px 9px;border-radius:8px;background:#fff;color:var(--ink);font:600 12.5px/1.3 "DM Sans",sans-serif;white-space:nowrap;pointer-events:none;
+    box-shadow:0 6px 18px -6px rgba(0,0,0,.45);opacity:0;transform:translate(-3px,-50%);transition:opacity .12s var(--ease),transform .12s var(--ease)}
+  @media (hover:hover) and (pointer:fine){& .drail button:hover .tt{opacity:1;transform:translate(0,-50%);transition-delay:.35s}}
+  & .drail button:focus-visible .tt{opacity:1;transform:translate(0,-50%);transition-delay:.35s}
+  & .drail button[data-tipoff] .tt{opacity:0;transition:none}
+  /* (packed tighter in a short viewer, see .dviewer) */
+  @container dview (max-height:320px){& .drail{gap:4px;padding:5px 5px} & .tools, & .shapes{gap:2px} & .shapes{padding-top:5px} & .drail button{height:38px;gap:1px;border-radius:10px} & .drail .sl{font-size:10px;line-height:11px}}
+  /* the direction pill: one calm line, centred in the band above the picture */
+  & .dband{grid-column:2;grid-row:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:0 10px}
+  & .vhint{transition:opacity .12s var(--ease);pointer-events:none} /* the pill itself: steps.css */
+  & .vhint.said{background:rgba(255,255,255,.16);color:#fff}
+  & .vsaid{display:inline;animation:v5-det-in .18s var(--ease-out) both}
 
   & .scanline{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s var(--ease);border-radius:2px;box-shadow:inset 0 0 0 3px var(--pink)}
   & .runtag{position:absolute;right:14px;top:14px;background:var(--pink);color:#fff;opacity:0;transition:opacity .2s var(--ease);font-variant-numeric:tabular-nums}
   &[data-state=running]{
     & .scanline, & .runtag{opacity:1}
-    & .tools, & .shapes, & .vhint, & .obox .tag{opacity:0;pointer-events:none}
+    & .drail, & .vhint, & .obox .tag, & .hovlbl{opacity:0;pointer-events:none}
     & .dframe{cursor:progress}
     & .pbar{opacity:1}
   }
@@ -141,6 +156,14 @@
   & .status{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--blue-soft);color:var(--blue-deep);font-size:13.5px;animation:v5-sp-arrive .2s var(--ease) both}
   & .status .lnk{color:var(--blue-deep);font-weight:700}
 
+  /* many objects (round 16 R6): only the list scrolls; Add an object by name and Continue stay in view under it. The
+     list keeps its natural height while it fits and shrinks (to about two rows) when it does not */
+  & .v-ready .p-body{overflow:hidden}
+  & .oscroll{flex:0 1 auto;min-height:112px;overflow-y:auto;overscroll-behavior:contain;margin:-4px -8px 0;padding:4px 8px}
+  & .oscroll[data-fade=b]{-webkit-mask-image:linear-gradient(0deg,transparent,#000 28px);mask-image:linear-gradient(0deg,transparent,#000 28px)}
+  & .oscroll[data-fade=t]{-webkit-mask-image:linear-gradient(180deg,transparent,#000 28px);mask-image:linear-gradient(180deg,transparent,#000 28px)}
+  & .oscroll[data-fade=tb]{-webkit-mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+  & .addname{flex:none}
   & .olist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
   & .orow{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px 6px 10px;border-radius:14px;cursor:pointer;transition:background-color .15s,box-shadow .15s}
   /* rows below the fold (phones, long lists) skip layout and paint until scrolled near: their crop thumbnails are full scene SVGs */
@@ -186,24 +209,29 @@
   & .soFar .chip .obj{min-width:18px;height:18px;font-size:10px;padding:0 3px}
 
   @media (max-width:899px){
-    & .dviewer{flex:none;height:clamp(200px,44vw,420px)}
-    & .p-body{overflow:visible}
+    & .dviewer{flex:none;height:calc((100cqw - var(--rail)) * 900 / 2100 + var(--band))}
+    & .p-body, & .v-ready .p-body{overflow:visible}
+    & .oscroll{max-height:min(420px,52vh)}
     & .views > section{min-height:auto}
     &[data-state=ready] .v-run, &[data-state=running] .v-ready{display:none}
   }
   @media (max-width:767px){
     --lw:84px;
-    /* the tools sit above the frame (44px targets) instead of covering a small frame */
-    & .dviewer{height:calc((100vw - 2 * var(--gutter)) * 900 / 2100 + 56px);padding-top:56px;place-items:end center}
-    & .tools{left:6px;top:-52px;background:rgba(255,255,255,.08)}
-    & .tools button{min-height:44px;min-width:44px;justify-content:center;padding:0 12px}
-    & .tools .tt{display:none}
-    & .shapes{right:6px;top:-52px;background:rgba(255,255,255,.08)}
-    & .shapes button{min-height:44px;min-width:44px;justify-content:center;padding:0 12px}
-    & .shapes .tt{display:none}
-    & .vhint{display:none}
-    /* drawing on a small frame needs its one line of help: over the frame's foot, smaller */
-    & .vhint.drawhint{display:block;bottom:6px;padding:5px 10px;border-radius:10px;font-size:12px;line-height:1.35;white-space:normal;text-align:center;width:max-content;max-width:calc(100% - 12px)}
+    /* phones: a picture about 130px tall cannot hold a column of 44px tools, so the rail lies along the top
+       (tools left, shape choice right), then the direction line, then the picture (ruling, round 16 R5) */
+    --band:30px;
+    & .dviewer{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+    & .drail{grid-column:1;grid-row:1;flex-direction:row;justify-content:space-between;padding:6px 6px 0}
+    & .tools, & .shapes{flex-direction:row}
+    & .shapes{padding-top:0}
+    & .shapes::before{display:none}
+    & .drail button{width:auto;min-width:44px;height:48px;padding:0 6px}
+    & .drail .tt{display:none}
+    & .dband{grid-column:1;grid-row:2;min-height:var(--band);padding:4px 8px}
+    /* a phone's line is narrow: the direction wraps to a second line rather than losing its end */
+    & .vhint{padding:3px 10px;border-radius:12px;font-size:12px;line-height:16px;white-space:normal;text-align:center}
+    & .dcell{grid-column:1;grid-row:3;container-type:inline-size;display:block}
+    & .dframe{width:100%}
     & .runtag{right:8px;top:8px}
     & .lanes-key{display:none}
     & .tl-head .muted{display:none}
@@ -222,11 +250,12 @@
     & .oname{height:44px;font-size:16px}
   }
   @media (pointer:coarse){& .gap::after{content:"";position:absolute;top:-8px;bottom:-8px;left:calc(50% - 23px);right:calc(50% - 23px)} & .oname{height:44px;font-size:16px} & .rm{width:44px;height:44px} & .inp{font-size:16px;height:44px}}
-  /* touch screens from 768px: 44px tool targets, so the band above the frame grows to fit them */
-  @media (pointer:coarse) and (min-width:768px){& .dviewer{padding-top:62px} & .tools, & .shapes{top:-58px} & .tools button, & .shapes button{min-height:44px;min-width:44px;justify-content:center}}
+  /* touch screens: 44px tool targets */
+  @media (pointer:coarse) and (min-width:768px){& .drail button{width:52px;height:46px}}
 }
 @media (prefers-reduced-motion:reduce){
   .v5 .sp-detect .ddot{animation:none;opacity:1}
-  .v5 .sp-detect .oshape.fresh, .v5 .sp-detect .shapes, .v5 .sp-detect .track.filling{animation:none}
+  .v5 .sp-detect .oshape.fresh, .v5 .sp-detect .shapes, .v5 .sp-detect .track.filling, .v5 .sp-detect .vsaid{animation:none}
+  .v5 .sp-detect .hovlbl{transition:none}
   .v5 .sp-detect polygon.closing{animation:none;opacity:0}
 }

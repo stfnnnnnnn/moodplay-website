@@ -119,6 +119,8 @@ export function backTarget(screen: Screen, projectId?: string): Entry & { label:
  *  restores it as it was), else a new entry. */
 export function goTo(to: Entry): void {
   const f = fromEntry();
-  if (f && f.screen === to.screen && (f.id ?? null) === (to.id ?? null)) history.back();
+  // demo Home is always a new entry: the entry before can be the first-run intro on the same bare /demo URL (or a page
+  // outside the demo), so going back in history could replay the intro or leave the demo (round 16 R1)
+  if (to.screen !== 'home' && f && f.screen === to.screen && (f.id ?? null) === (to.id ?? null)) history.back();
   else go(to.screen, to.id ? { id: to.id } : undefined);
 }

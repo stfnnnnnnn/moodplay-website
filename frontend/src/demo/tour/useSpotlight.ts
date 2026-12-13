@@ -107,7 +107,9 @@ function rr(l: number, t: number, w: number, h: number, r: number) {
  * Where to end a partly lit target so the cut never runs through one of its items (a project card in a grid that
  * wrapped to a second row, say): the lowest bottom edge of an item of a target (its children of about the same size, below
  * any single-child wrappers) that still fits above `room`,
- * padded like the cut-out. Null when no whole item fits (a single tall item): the caller then cuts at `room`.
+ * padded like the cut-out. A target can also mark parts inside it that are whole on their own with data-tour-cut (a
+ * render row's preview video: the cut may end under it, never through it). Null when nothing whole fits (a single tall
+ * item): the caller then cuts at `room`.
  */
 function itemCut(list: HTMLElement[] | null | undefined, top: number, room: number): number | null {
   let best: number | null = null;
@@ -118,9 +120,14 @@ function itemCut(list: HTMLElement[] | null | undefined, top: number, room: numb
     // items are the children of about the same size (a header row or a divider is not an item)
     const boxes = Array.from(n.children).map(c => c.getBoundingClientRect()).filter(b => b.height >= 1);
     const big = Math.max(0, ...boxes.map(b => b.height));
+    const fits = (e: number) => e <= room && e - top >= 56 && (best == null || e > best);
     boxes.forEach(b => {
       const e = b.bottom + PAD;
-      if (b.height >= big * 0.4 && e <= room && e - top >= 56 && (best == null || e > best)) best = e;
+      if (b.height >= big * 0.4 && fits(e)) best = e;
+    });
+    t.querySelectorAll('[data-tour-cut]').forEach(c => {
+      const b = c.getBoundingClientRect(), e = b.bottom + PAD;
+      if (b.height >= 1 && fits(e)) best = e;
     });
   });
   return best;

@@ -201,10 +201,11 @@ function ProjectView({ p, onLeave }: { p: Project; onLeave: () => void }) {
       <section className="blk d-rest" aria-labelledby="rn-h">
         <div className="blk-h"><h2 id="rn-h">Renders</h2><span>{p.renders.length ? plural(p.renders.length, 'render', 'renders') + ', newest first' : ''}</span></div>
         {p.renders.length ? (
-          <div className="rlist" data-tour="tut_project_runs">
+          <div className="rlist">
             <div className="rcols" aria-hidden="true"><span>Preview</span><span>Rendered</span><span>Task</span><span>Mood</span><span>Frames</span><span>Objects</span><span>Video</span><span /></div>
-            {p.renders.map(r => (
-              <RunRow key={r.id} p={p} r={r} open={openRuns.has(r.id)} asking={askRun === r.id} gone={gone === r.id}
+            {/* tour step 25 lights the newest render's row (header, preview and Open at step), whole (round 16 R9) */}
+            {p.renders.map((r, i) => (
+              <RunRow key={r.id} tour={i === 0} p={p} r={r} open={openRuns.has(r.id)} asking={askRun === r.id} gone={gone === r.id}
                 onToggle={() => toggleRun(r.id)} onAsk={() => setAskRun(r.id)} onKeep={() => setAskRun(null)} onDelete={() => delRun(r)} onOpenAt={s => openAt(r, s)}
                 onPlay={() => toast('Playback is in the MoodPlay app. The web demo shows a still frame.')} />
             ))}
@@ -218,8 +219,8 @@ function ProjectView({ p, onLeave }: { p: Project; onLeave: () => void }) {
   );
 }
 
-function RunRow({ p, r, open, asking, gone, onToggle, onAsk, onKeep, onDelete, onOpenAt, onPlay }: {
-  p: Project; r: Render; open: boolean; asking: boolean; gone: boolean;
+function RunRow({ tour, p, r, open, asking, gone, onToggle, onAsk, onKeep, onDelete, onOpenAt, onPlay }: {
+  tour?: boolean; p: Project; r: Render; open: boolean; asking: boolean; gone: boolean;
   onToggle: () => void; onAsk: () => void; onKeep: () => void; onDelete: () => void; onOpenAt: (s: Screen) => void; onPlay: () => void;
 }) {
   const noBtn = useRef<HTMLButtonElement>(null);
@@ -235,7 +236,7 @@ function RunRow({ p, r, open, asking, gone, onToggle, onAsk, onKeep, onDelete, o
   const rb = 'rb-' + r.id;
   const objects = r.scene ?? p.objects; // the colours this render was made with
   return (
-    <article className={'run' + (open ? ' open' : '') + (gone ? ' gone' : '')} aria-label={`Render from ${day(r.at)}, ${clock(r.at)}`}>
+    <article className={'run' + (open ? ' open' : '') + (gone ? ' gone' : '')} data-tour={tour ? 'tut_project_runs' : undefined} aria-label={`Render from ${day(r.at)}, ${clock(r.at)}`}>
       <div className="rrow">
         <span className="rth"><Scene variant="gray" objects={objects} mood={r.mood} viewBox={CROP} /></span>
         <span className="rwhen"><b>{day(r.at)}, {clock(r.at)}</b><span>{len}</span></span>
@@ -251,7 +252,7 @@ function RunRow({ p, r, open, asking, gone, onToggle, onAsk, onKeep, onDelete, o
       </div>
       <div className="rbody" id={rb} inert={!open}>
         <div className="rin"><div className="rgrid">
-          <div className="pv">
+          <div className="pv" data-tour-cut="">
             <Scene variant="gray" objects={objects} mood={r.mood} viewBox={CROP} videoSrc={r.videoSrc} />
             <button className="play" type="button" aria-label="Play this render" onClick={onPlay}><IconPlay /></button>
             <span className="chip dur">{len}</span>

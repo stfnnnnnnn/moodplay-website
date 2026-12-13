@@ -7,18 +7,26 @@ import { prefersReducedMotion } from '../ui';
 import { pageScrollTo, pageScrollTop } from '../../scroller';
 
 /* First run (first-run-v3.html). Once per session (state.firstRunSeen), and on every "Try the demo" (?intro=1):
-   1. Launch: the compare handle sweeps across the wordmark and colours it, the stage lights come up,
-      then the wordmark flies into the welcome heading while the dark backdrop wipes away.
-   2. Welcome holds ~5 s (a click or key moves on; the timer pauses while the tab is hidden).
-      Leaving it, the big "MoodPlay" glides up into the small top-left wordmark (and back on Back) (task C).
+   1. Launch (1.25 s): the compare handle sweeps across the wordmark and colours it, the stage lights come up,
+      then the wordmark flies into the welcome heading (550 ms) while the dark backdrop wipes away.
+   2. Welcome holds 1.5 s (the timer pauses while the tab is hidden). Leaving it, the big "MoodPlay" glides up into the
+      small top-left wordmark (420 ms) as the features page fades in under it (and back on Back) (task C).
+      Launch + welcome + hand-off = about 3.75 s (owner, round 16 R2: 3.5 to 4 s).
+      A click or key at any moment skips to the same hand-off, from wherever the name is painted: during the launch the
+      launch's own wordmark glides into the top-left spot while the backdrop wipes away (skipTo), during the welcome the
+      heading's name does (show). Never a jump, never a second fade. Reduced motion: the welcome, then a crossfade.
    3. Features, then How it works, with "Colorize my own video" and "Start tutorial". Leaving the intro, the top-left
       wordmark hands off to the app's top-bar wordmark (a shared view-transition name, DemoApp + demo.css).
    The shell marks the intro seen when it navigates away from it (DemoApp), in the same update as the new screen. */
 
-const HOLD = 5000;
+/** the launch plays this long before its wordmark flies into the welcome heading, in FLY_MS */
+const FLY_AT = 1250, FLY_MS = 550;
+/** the welcome holds this long once the name has landed (reduced motion: the whole welcome, no launch) */
+const HOLD = 1500, HOLD_REDUCED = 3300;
 const SCREENS = 3;
-/* welcome <-> features wordmark glide: screen-level pace (R18) */
-const WM_MS = 320;
+/* the hand-off to the features page (the name glides into the top-left wordmark): the same pace for the natural end,
+   an early skip and a slide change to or from the welcome (round 16 R2: about 350 to 450 ms) */
+const WM_MS = 420;
 const WM_EASE = 'cubic-bezier(.2,.8,.2,1)';
 
 /** l = left edge, w = width, c = vertical centre (the two names' boxes differ in line-height, their centres do not) */
@@ -30,7 +38,8 @@ function textBox(el: Element | null): Box | null {
   return { l: a.left, w: b.right - a.left, c: (Math.min(a.top, b.top) + Math.max(a.bottom, b.bottom)) / 2 };
 }
 
-type Phase = 'play' | 'fly' | 'done';
+/** play = the launch, fly = its wordmark flying into the welcome heading, hand = a skip's hand-off, done = landed */
+type Phase = 'play' | 'fly' | 'hand' | 'done';
 
 export default function FirstRun() {
   const { dispatch } = useDemo();
@@ -49,7 +58,7 @@ export default function FirstRun() {
   const targetRef = useRef<HTMLSpanElement>(null);
   const timers = useRef<number[]>([]);
   const flight = useRef<Animation | null>(null);
-  const auto = useRef<{ t: number | null; left: number; t0: number }>({ t: null, left: HOLD, t0: 0 });
+  const auto = useRef<{ t: number | null; left: number; t0: number }>({ t: null, left: reduce ? HOLD_REDUCED : HOLD, t0: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const wmkRef = useRef<HTMLAnchorElement>(null);
@@ -160,10 +169,57 @@ export default function FirstRun() {
 
   const land = useCallback(() => {
     setP('done'); setLanded(true);
+    // the features page is painted once, unseen, while the welcome holds still ("Welcome to" has risen by then), so its
+    // first paint (cards, scene drawings: costly on a slow machine) doesn't stall the glide out of the welcome
+    timers.current.push(window.setTimeout(() => rootRef.current?.setAttribute('data-warm', ''), 520));
     auto.current.left = HOLD;
     autoStart();
     focusWelcome();
   }, [autoStart, setP, focusWelcome]);
+
+  /* A skip during the launch (round 16 R2): its wordmark glides from where it is painted now (mid-sweep or mid-flight)
+     straight into the top-left wordmark of the features page, which fades in under the fading backdrop. The colour
+     reveal and the tint finish on the way; at the end the top-left wordmark takes over on the same pixels. */
+  const skipTo = useCallback(() => {
+    const ph = phaseRef.current;
+    if (ph !== 'play' && ph !== 'fly') return;
+    timers.current.forEach(clearTimeout); timers.current = [];
+    const word = wordRef.current, colr = colrRef.current, handle = handleRef.current, gray = word?.firstElementChild, wmk = wmkRef.current, root = rootRef.current;
+    if (!word || !colr || !handle || !gray || !wmk || !root) { flight.current?.cancel(); land(); show(1); return; }
+    // where it is painted now (a flight's transform included), then where it sits untransformed
+    const gc = gray.getBoundingClientRect(), op = Number(getComputedStyle(word).opacity) || 0;
+    const clip = getComputedStyle(colr).clipPath, hs = getComputedStyle(handle), hl = hs.left, ho = hs.opacity;
+    flight.current?.cancel(); flight.current = null;
+    word.style.animation = 'none'; word.style.opacity = '1';
+    colr.style.animation = 'none'; colr.style.clipPath = clip;
+    handle.style.animation = 'none'; handle.style.left = hl; handle.style.opacity = ho;
+    const a0 = word.getBoundingClientRect(), g0 = gray.getBoundingClientRect();
+    // the features page comes in under it: its top-left wordmark waits (data-hand) until the glide lands on it
+    root.dataset.hand = '';
+    setP('hand'); // (not "landed": the welcome's "Welcome to" must not rise behind the hand-off)
+    if (pageScrollTop() || window.scrollX) pageScrollTo(0);
+    setDir('fwd'); curRef.current = 1; setCur(1);
+    const to = textBox(wmk);
+    if (!to || g0.width < 1) { delete root.dataset.hand; land(); return; }
+    // scaled about the word's top-left corner (transform-origin 0 0): the name's left edge and centre line land on the target's
+    const c0 = (g0.top + g0.bottom) / 2;
+    const at = (l: number, c: number, k: number) => `translate(${l - a0.left - k * (g0.left - a0.left)}px,${c - a0.top - k * (c0 - a0.top)}px) scale(${k})`;
+    const kc = gc.width / g0.width, kt = to.w / g0.width;
+    void colr.offsetWidth; // the reveal and the knob carry on from where they are
+    colr.style.transition = `clip-path ${WM_MS}ms ${WM_EASE}`; colr.style.clipPath = 'inset(-20% -12% -20% 0)';
+    handle.style.transition = 'opacity .15s'; handle.style.opacity = '0';
+    const a = word.animate([{ transform: at(gc.left, (gc.top + gc.bottom) / 2, kc), opacity: op }, { transform: at(to.l, to.c, kt), opacity: 1 }],
+      { duration: WM_MS, easing: WM_EASE, fill: 'forwards' });
+    flight.current = a;
+    a.onfinish = () => {
+      if (flight.current !== a) return;
+      flight.current = null;
+      delete root.dataset.hand;
+      setP('done');
+      const h = document.getElementById('fr-h1');
+      if (h && (document.activeElement == null || document.activeElement === document.body)) h.focus({ preventScroll: true });
+    };
+  }, [land, setP, show]);
 
   /* the wordmark flies into the welcome heading (FLIP), tinting to the brand colours on the way */
   const fly = useCallback((dur: number) => {
@@ -187,7 +243,7 @@ export default function FirstRun() {
   useEffect(() => {
     const ts = timers.current;
     if (reduce) { autoStart(); focusWelcome(); }
-    else ts.push(window.setTimeout(() => fly(650), 2000));
+    else ts.push(window.setTimeout(() => fly(FLY_MS), FLY_AT));
     const onVis = () => { if (document.hidden) autoStop(); else autoStart(); };
     document.addEventListener('visibilitychange', onVis);
     return () => {
@@ -202,9 +258,11 @@ export default function FirstRun() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (phaseRef.current === 'play') { fly(380); return; }
-      if (phaseRef.current === 'fly') return;
-      if (curRef.current === 0) { if (e.key === 'Tab' || e.key === 'Shift') return; autoStop(); show(1); return; }
+      // a key that skips does only that: Space or an arrow must not also scroll the page under the hand-off (phones)
+      const skipKey = e.key !== 'Tab' && e.key !== 'Shift';
+      if (phaseRef.current === 'play' || phaseRef.current === 'fly') { if (skipKey) { e.preventDefault(); skipTo(); } return; }
+      if (phaseRef.current === 'hand') { if (skipKey) e.preventDefault(); return; }
+      if (curRef.current === 0) { if (!skipKey) return; e.preventDefault(); autoStop(); show(1); return; }
       const t = e.target as HTMLElement | null;
       if (t?.closest?.('a,button,input')) return;
       if (e.key === 'ArrowRight') show(curRef.current + 1);
@@ -212,7 +270,7 @@ export default function FirstRun() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [fly, show, autoStop]);
+  }, [skipTo, show, autoStop]);
 
   const startTutorial = () => {
     dispatch({ type: 'createSample' });
@@ -224,14 +282,14 @@ export default function FirstRun() {
     go('upload');
   };
 
-  const introClass = 'intro ' + (phase === 'play' ? 'play' : phase === 'fly' ? 'play fly' : 'done');
+  const introClass = 'intro ' + (phase === 'play' ? 'play' : phase === 'fly' ? 'play fly' : phase === 'hand' ? 'play hand' : 'done');
   const rootClass = 'fr' + (phase !== 'done' ? ' entering' : '') + (landed ? ' landed' : '');
   const scr = (i: number) => 'scr' + (i === cur ? ' on' : '') + (i < cur ? ' past' : '');
 
   return (
     <div className={rootClass} data-s={cur} data-dir={dir} ref={rootRef}>
       {!reduce && (
-        <div className={introClass} ref={introRef} role="presentation" title="Click to skip" onClick={() => fly(380)}>
+        <div className={introClass} ref={introRef} role="presentation" title="Click to skip" onClick={skipTo}>
           <div className="bg"><span className="light lb" /><span className="light lp" /></div>
           <div className="icenter">
             <div className="word" ref={wordRef} aria-label="MoodPlay">
@@ -266,7 +324,7 @@ export default function FirstRun() {
           </section>
 
           {/* 2. features */}
-          <section className={scr(1)} aria-labelledby="fr-h1" aria-hidden={cur !== 1}>
+          <section className={scr(1) + ' fr-feat'} aria-labelledby="fr-h1" aria-hidden={cur !== 1}>
             <div className="sec-h"><h2 id="fr-h1" tabIndex={-1}><span className="p">Your colors.</span> <span className="b">Your mood.</span></h2></div>
             <div className="cards">
               <article className="fr-card">

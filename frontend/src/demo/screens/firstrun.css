@@ -35,35 +35,53 @@
   & .handle .knob .l{border-right-color:#2350B8;margin-left:-6px} & .handle .knob .r{border-left-color:#C8326B;margin-right:-6px}
   & .tag{color:#A9B4C9;font:500 clamp(16px,1.3vw,19px) "DM Sans",sans-serif;margin:0;opacity:0;transform:translateY(6px);text-align:center}
   & .iskip{position:absolute;right:24px;bottom:20px;color:#7C879E;font-size:13px}
-  & .intro.play .word{animation:v5-fadeIn .25s ease-out forwards}
-  & .intro.play .colr{animation:v5-reveal 1s cubic-bezier(.65,0,.35,1) .2s forwards}
-  & .intro.play .handle{animation:v5-sweep 1s cubic-bezier(.65,0,.35,1) .2s forwards}
-  & .intro.play .light.lb{animation:v5-fadeIn .7s ease-out .35s forwards}
-  & .intro.play .light.lp{animation:v5-fadeIn .7s ease-out .75s forwards}
-  & .intro.play .tag{animation:v5-up .45s cubic-bezier(.2,.8,.2,1) 1.25s forwards}
+  /* the launch fits 1.25 s before the fly (round 16 R2: the whole intro and its hand-off take about 3.75 s) */
+  & .intro.play .word{animation:v5-fadeIn .2s ease-out forwards}
+  & .intro.play .colr{animation:v5-reveal .8s cubic-bezier(.65,0,.35,1) .12s forwards}
+  & .intro.play .handle{animation:v5-sweep .8s cubic-bezier(.65,0,.35,1) .12s forwards}
+  & .intro.play .light.lb{animation:v5-fadeIn .6s ease-out .2s forwards}
+  & .intro.play .light.lp{animation:v5-fadeIn .6s ease-out .45s forwards}
+  & .intro.play .tag{animation:v5-up .38s cubic-bezier(.2,.8,.2,1) .72s forwards}
   & .intro.fly .tag, & .intro.fly .iskip{opacity:0!important;transition:opacity .2s;animation:none}
-  & .intro.fly .bg{clip-path:inset(0 0 0 100%);transition:clip-path .6s cubic-bezier(.65,0,.35,1)}
+  & .intro.fly .bg{clip-path:inset(0 0 0 100%);transition:clip-path .55s cubic-bezier(.65,0,.35,1)}
+  /* a skip's hand-off (FirstRun skipTo): the backdrop wipes away as at the launch's end (a crossfade from navy to the
+     light page would pass through a grey veil) while the wordmark glides to the top-left spot (420 ms); the tint
+     finishes on the way */
+  & .intro.hand{pointer-events:none;cursor:default}
+  & .intro.hand .bg{clip-path:inset(0 0 0 100%);transition:clip-path .42s cubic-bezier(.65,0,.35,1)}
+  & .intro.hand .tag, & .intro.hand .iskip{opacity:0!important;transition:opacity .15s;animation:none}
+  & .intro.hand .word .m{color:#2350B8} & .intro.hand .word .p{color:#C8326B}
+  & .intro.hand .word .m, & .intro.hand .word .p{transition-duration:.42s}
   & .intro.done{visibility:hidden;pointer-events:none}
 
   /* welcome content arrives as the wordmark lands in the welcome heading */
   &.entering .fr-hero h1 .w{opacity:0;transform:translateY(14px)}
   &.entering .fr-hero h1 .wm{visibility:hidden}
-  &.landed .fr-hero h1 .w{animation:v5-up .55s cubic-bezier(.2,.8,.2,1) both}
+  &.landed .fr-hero h1 .w{animation:v5-up .45s cubic-bezier(.2,.8,.2,1) both}
   /* the welcome screen already shows the name, so the small top-left wordmark waits for the next screens. It is the
      same name: leaving the welcome, the big one glides up into it (FirstRun.tsx, task C), so it never fades. While it
      glides (data-wfly) the small one is drawn and the heading's one is hidden; on landing, the one for the slide shows. */
   &[data-s="0"] .fr-top .wmk{opacity:0;visibility:hidden}
   &[data-wfly] .fr-top .wmk{opacity:1;visibility:visible}
+  /* a skip's hand-off: the launch's own wordmark is the one gliding, so the top-left one waits until it lands */
+  &[data-hand] .fr-top .wmk{opacity:0;visibility:hidden}
   &[data-wfly] .fr-hero h1 .wm{visibility:hidden}
   /* leaving the welcome, the next slide's heading waits until the name has risen clear of it (otherwise the gliding
-     name passes through "Your colors. Your mood.", most visibly on phones), then fades in; done (300ms) before the
-     glide lands (320ms), so nothing changes when data-wfly goes */
-  &[data-wfly]:not([data-s="0"]) .scr.on .sec-h{opacity:0;animation:v5-fadeIn .18s cubic-bezier(.2,.8,.2,1) .12s both}
+     name passes through "Your colors. Your mood.", most visibly on phones), then fades in; done (360ms) before the
+     glide lands (420ms), so nothing changes when data-wfly goes */
+  &[data-wfly]:not([data-s="0"]) .scr.on .sec-h{opacity:0;animation:v5-fadeIn .2s cubic-bezier(.2,.8,.2,1) .16s both}
+  &[data-hand] .scr.on .sec-h{opacity:0;animation:v5-fadeIn .2s cubic-bezier(.2,.8,.2,1) .18s both}
   /* back to the welcome, the name grows down past "Welcome to" (which sits just above it): it waits until the name
-     has nearly landed, then fades in, done (300ms) before the glide lands (320ms), as the features heading does. This
+     has nearly landed, then fades in, done (380ms) before the glide lands (420ms), as the features heading does. This
      replaces its launch rise meanwhile (a phone re-shows the slide from display:none, which would replay it); when
      data-wfly goes, the rise comes back from opacity 1, so it changes nothing. */
-  &[data-wfly][data-s="0"] .fr-hero h1 .w{opacity:0;animation:v5-fadeIn .16s cubic-bezier(.2,.8,.2,1) .14s both}
+  &[data-wfly][data-s="0"] .fr-hero h1 .w{opacity:0;animation:v5-fadeIn .18s cubic-bezier(.2,.8,.2,1) .2s both}
+  /* while the welcome holds (data-warm), the features page is laid out and painted, nearly transparent and under
+     nothing that can be clicked, so its first frame doesn't stall the name's glide when it comes in */
+  &[data-warm][data-s="0"] .scr.fr-feat{visibility:visible;opacity:.01;pointer-events:none;transition:none}
+  &[data-warm][data-s="0"] .scr.fr-feat .cards .fr-card{opacity:.01}
+  /* (its heading is cheap to draw and, even at 1%, its large type leaves a faint trace: it stays hidden) */
+  &[data-warm][data-s="0"] .scr.fr-feat .sec-h{visibility:hidden}
   &[data-s="1"] .fr-back{visibility:hidden}
   &[data-s="0"] .scr.fr-hero{cursor:pointer}
 
@@ -169,6 +187,7 @@
     & .fr-bloom:nth-of-type(3){display:none}
     & .scr{position:relative;display:none;padding:90px 20px 140px;min-height:100dvh}
     & .scr.on{display:flex}
+    &[data-warm][data-s="0"] .scr.fr-feat{display:flex;position:absolute;left:0;right:0;top:0}
     & .cards{grid-template-columns:minmax(0,1fr);max-width:560px}
     & .tl{grid-template-columns:minmax(0,1fr);gap:22px;max-width:560px}
     & .tl .n::after{display:none}
@@ -192,7 +211,9 @@
 }
 @media (prefers-reduced-motion:reduce){
   .v5 .fr .intro{display:none}
-  .v5 .fr .scr{transition:none;transform:none}
+  /* reduced motion: slides crossfade, nothing moves (round 16 R2) */
+  .v5 .fr .scr, .v5 .fr[data-dir] .scr:not(.on), .v5 .fr .scr.past{transform:none;transition:opacity .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+  .v5 .fr .scr.on{transition:opacity .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
   .v5 .fr .cards .fr-card, .v5 .fr .tl li{opacity:1;transform:none;animation:none!important}
   .v5 .fr .tl .n::after{transform:none;animation:none!important}
 }

@@ -47,12 +47,27 @@
   & .note{margin:0;font-size:13px;line-height:1.45;color:var(--ink-3)}
 
   /* the letterboxed frame used by Colorize and Mood (scene crop 310 0 1680 900) */
+  /* the picture fills the viewer (round 16 follow-up, as Detect): only the thin band above it for the direction, and
+     the viewer never taller than picture + band (cqw = the stage's width), so no dark space above or below; a short
+     window letterboxes left and right, centred */
   & .cviewer{flex:1;min-height:0}
-  & .vbar{position:absolute;left:0;right:0;top:0;height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;color:#B9C2D3;font-size:13px;z-index:3}
-  & .vbar > span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  & .vin{position:absolute;inset:44px 16px 16px;container-type:size}
+  &:is(.sp-colorize) .sp-stage{container-type:inline-size}
+  @media (min-width:900px){&:is(.sp-colorize) .cviewer{max-height:calc(100cqw * 900 / 1680 + 38px)}}
+  /* the band above the picture (round 16 R8): the direction pill centred, the same pill as Detect's; the Original chip
+     (while Space is held) at its right end */
+  & .vbar{position:absolute;left:0;right:0;top:0;height:38px;display:flex;align-items:center;justify-content:center;padding:0 16px;z-index:3}
+  & .vbar .ochip{position:absolute;right:16px;top:50%;transform:translateY(-50%)}
+  & .vhint{min-width:0;max-width:100%;padding:4px 14px;border-radius:999px;background:rgba(255,255,255,.08);color:#E6EBF3;font-size:13px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the hover label over a frame (Detect: name and how much of the clip it was found in; Colorize: name and color).
+     It fades in at once and out after 80 ms, so passing between two objects never blinks it */
+  & .hovlbl{position:absolute;z-index:4;display:flex;align-items:baseline;min-width:0;padding:3px 10px;border-radius:999px;background:var(--ink);color:#fff;font:600 12.5px/20px "DM Sans",sans-serif;white-space:nowrap;
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.9),0 4px 12px rgba(14,27,51,.35);pointer-events:none;opacity:0;transition:opacity .12s var(--ease) .08s}
+  & .hovlbl.on{opacity:1;transition-delay:0s}
+  & .hovlbl b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  & .hovlbl .pc{flex:none;color:#C9D6F2;font-weight:600;white-space:pre}
+  & .vin{position:absolute;inset:38px 0 0;container-type:size}
   & .cframe{position:absolute;inset:0;margin:auto;width:min(100cqw,calc(100cqh * 1.8667));aspect-ratio:1680/900;isolation:isolate}
-  & .cframe .lay{position:absolute;inset:0;border-radius:8px;overflow:hidden}
+  & .cframe .lay{position:absolute;inset:0;overflow:hidden}
   & .cframe .orig{opacity:0;transition:opacity .15s var(--ease)}
   & .ochip{background:#fff;color:var(--ink);opacity:0;transition:opacity .15s var(--ease)}
   &.holding .cframe .orig, &.holding .ochip{opacity:1}
@@ -77,14 +92,18 @@
   @media (max-width:899px){
     grid-template-columns:minmax(0,1fr);gap:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
     & .sp-panel{overflow:visible}
-    & .cviewer{flex:none;height:clamp(210px,52vw,440px)}
+    & .cviewer{flex:none;height:calc(100cqw * 900 / 1680 + 38px)}
     & .fthumbs .thumbs{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;padding:4px;margin:-4px}
     & .fthumbs .thumbs::-webkit-scrollbar{display:none}
     & .th{flex:0 0 76px;height:44px}
   }
   @media (max-width:767px){
-    & .vbar{height:40px;padding:0 12px;font-size:12.5px}
-    & .vin{inset:40px 10px 10px}
+    /* a phone's line is narrow: the direction wraps to a second line rather than losing its end */
+    & .vbar{height:46px;padding:0 10px}
+    & .vbar .ochip{right:10px}
+    & .vhint{padding:3px 10px;border-radius:12px;font-size:12px;line-height:16px;white-space:normal;text-align:center}
+    & .vin{inset:46px 0 0}
+    & .cviewer{height:calc(100cqw * 900 / 1680 + 46px)}
   }
 
   /* "Stop …?" ask-first block (parts/StopConfirm.tsx): Detect's Stop detecting and Render's Cancel render (R8) */

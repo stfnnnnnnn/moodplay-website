@@ -37,7 +37,7 @@ function makeRun(stages: number[], moodName: string | null) {
     const u = Math.min(1, (t - starts[st - 1]) / stages[st - 1]);
     let ip: number, msg: string, done: number;
     // inner phases follow src/diffusion/sd_runner.py progress callbacks
-    if (u < .04) { ip = (u / .04) * .10; done = 0; msg = st === 1 ? 'Building colour prompts from selections…' : `Applying ‘${moodName}’ mood grade to ${FRAMES} frames…`; }
+    if (u < .04) { ip = (u / .04) * .10; done = 0; msg = st === 1 ? 'Building color prompts from selections…' : `Applying ‘${moodName}’ mood grade to ${FRAMES} frames…`; }
     else if (u < .88) { const k = (u - .04) / .84; done = Math.floor(k * FRAMES); ip = .10 + k * .78; msg = st === 1 ? `Colorizing frame ${done + 1}/${FRAMES}…` : `Grading frame ${done + 1}/${FRAMES} [${moodName}]…`; }
     else if (u < .94) { ip = .90; done = FRAMES; msg = 'Applying temporal chroma stabilisation…'; }
     else { ip = .92 + ((u - .94) / .06) * .08; done = FRAMES; msg = st === 1 ? 'Assembling output video…' : 'Assembling styled video…'; }

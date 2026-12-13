@@ -70,7 +70,7 @@ export const STEPS = [
   { n: 2, name: 'Detect', sub: 'Find objects', title: 'MoodPlay finds the objects', body: 'People, cars and walls are picked out and followed through the whole clip. Pick the ones you want to color.', tag: 'Objects found' },
   { n: 3, name: 'Colorize', sub: 'Pick colors', title: 'Pick a color for each object', body: 'Choose from presets or any hex code. Leave an object alone and it keeps its original look.', tag: 'Colorized' },
   { n: 4, name: 'Mood', sub: 'Set the look', title: 'Give the scene a mood', body: 'The mood changes the light. The colors you picked stay the same.', tag: '' },
-  { n: 5, name: 'Results', sub: 'Compare and save', title: 'Compare, then save', body: 'Drag across the frame to check the result against the original, then save it as MP4.', tag: 'Original | Result' },
+  { n: 5, name: 'Results', sub: 'Compare and save', title: 'Compare, then save', body: 'Drag across the frame to check the result against the original, then save it as MP4.', tag: 'Result' },
 ];
 
 export const prefersReducedMotion = () =>

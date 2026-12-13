@@ -139,7 +139,7 @@ export function useSpotlight(cardRef: RefObject<HTMLDivElement | null>, rootRef:
         if (tg.has(n)) return;
         for (const c of n.children) {
           if (keep.has(c) || /^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(c.tagName)) continue;
-          if (c.matches('.tour-host,.tour-root,.tour-chip,.cpop,.stip,.sp-tip')) continue;
+          if (c.matches('.tour-host,.tour-root,.tour-chip,.cpop,.stip')) continue;
           if ((c as HTMLElement).inert && !s.inerted.has(c)) continue; // the page's own inert state stays as it is
           want.add(c);
         }

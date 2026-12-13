@@ -55,6 +55,31 @@ export default function Colorize() {
   const tip = useSwatchTip();
   const [at, setAt] = useState(48); // the filmstrip frame shown in the header (the viewer itself is one still)
   const [hov, setHov] = useState<number | null>(null); // the object under the mouse (pen too), outlined in blue
+  const listRef = useRef<HTMLDivElement>(null);
+  // a pick on the frame brings its row into view inside the scrolling list (never scrolls the page)
+  useEffect(() => {
+    const box = listRef.current, row = box?.querySelector('.orow[aria-pressed=true]');
+    if (!box || !row || box.scrollHeight <= box.clientHeight) return;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop -= b.top - r.top;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom;
+  }, [sel]);
+  // edge fades on the list: only on the side(s) with more rows to scroll to
+  useEffect(() => {
+    const box = listRef.current;
+    if (!box) return;
+    const mark = () => {
+      const t = box.scrollTop > 1, b = box.scrollTop + box.clientHeight < box.scrollHeight - 1;
+      const f = (t ? 't' : '') + (b ? 'b' : '');
+      if (f) box.dataset.fade = f; else delete box.dataset.fade;
+    };
+    mark();
+    const ro = new ResizeObserver(mark);
+    ro.observe(box);
+    if (box.firstElementChild) ro.observe(box.firstElementChild);
+    box.addEventListener('scroll', mark, { passive: true });
+    return () => { ro.disconnect(); box.removeEventListener('scroll', mark); };
+  }, []);
 
   const shown = useMemo(() => objects.map(o => (live && o.id === sel ? { ...o, color: live } : o)), [objects, live, sel]);
   const shaped = useMemo(() => shown.flatMap(o => { const shape = shapeOf(o); return shape ? [{ ...o, shape }] : []; }), [shown]);
@@ -150,6 +175,8 @@ export default function Colorize() {
           <div className="ph"><h1>Colorize</h1><p aria-live="polite"><b>{done} of {shown.length}</b> objects have a color</p></div>
           <div className="pbody">
             <h2 className="plbl" id="objLbl">Objects</h2>
+            {/* the list scrolls on its own, so the colour panel below it stays in view however many objects there are (D3) */}
+            <div className="oscroll" ref={listRef}>
             <ul className="olist" aria-labelledby="objLbl">
               {shown.map(o => (
                 <li key={o.id}>
@@ -159,6 +186,7 @@ export default function Colorize() {
                 </li>
               ))}
             </ul>
+            </div>
             <section className="pick" aria-labelledby="pickLbl" data-tour="tut_color_pick">
               <h2 className="plbl" id="pickLbl"><span className="obj">{cur.id}</span><span>Color for {cur.label}</span></h2>
               <p className="sub" id="recentLbl">Recent colors</p>

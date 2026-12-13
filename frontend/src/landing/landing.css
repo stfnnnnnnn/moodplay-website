@@ -34,7 +34,7 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 
 /* hero */
 .hero{text-align:center;padding:72px 0 8px;min-height:calc(100svh - 86px);display:flex;flex-direction:column;justify-content:center}
-.hero h1{font-size:clamp(40px,7.4vw,150px);line-height:.98;font-weight:800;width:100vw;margin-left:calc(50% - 50vw)}
+.hero h1{font-size:clamp(35px,6.4vw,130px);line-height:.98;font-weight:800;width:100vw;margin-left:calc(50% - 50vw)}
 .hero h1 .p{color:var(--pink);display:block;white-space:nowrap}
 .hero h1 .b{color:var(--blue);display:block;white-space:nowrap}
 .hero p{max-width:40em;margin:30px auto 36px;font-size:clamp(19px,1.45vw,26px);color:var(--ink-2)}
@@ -104,8 +104,15 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 .compare-range:focus-visible ~ .cmp-handle .cmp-knob{outline:3px solid var(--blue);outline-offset:3px}
 .pin{position:absolute;display:flex;align-items:center;gap:7px;background:#fff;color:var(--ink);font-size:13px;font-weight:700;padding:5px 11px 5px 5px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.22);white-space:nowrap;transition:opacity .3s var(--ease-out),transform .4s var(--ease-out)}
 .pin i{width:18px;height:18px;border-radius:50%}.pin span{font-weight:500;color:var(--ink-2)}
-.ptag{position:absolute;top:16px;z-index:5;font-size:13px;font-weight:700;color:#fff;background:rgba(14,27,51,.68);padding:6px 12px;border-radius:999px;pointer-events:none;transition:opacity .3s}
+.ptag{position:absolute;top:16px;z-index:5;font-size:13px;font-weight:700;color:#fff;background:rgba(14,27,51,.68);padding:6px 12px;border-radius:999px;pointer-events:none;white-space:nowrap}
 .ptag.l{left:16px}.ptag.r{right:16px}.ptag .mood-label{color:#FFC2D7}
+/* Compare pills: each sits on its own side and fades (with a small slide toward its edge) as that side
+   gets narrow. Opacity ramps over 6% of the frame from --fade-at (set per pill from its width by
+   usePillFade, default 19 = ~22% mid-ramp), keyed off the same --split the slider writes: no per-frame
+   React state and no flicker at the threshold. Pairs with pillFade.js (RAMP = 6). */
+.ptag.l,.stag.l{--o:clamp(0,calc((var(--split,50) - var(--fade-at,19)) / 6),1);opacity:var(--o);transform:translateX(calc((var(--o) - 1) * 6px))}
+.ptag.r,.stag.r{--o:clamp(0,calc((100 - var(--split,50) - var(--fade-at,19)) / 6),1);opacity:var(--o);transform:translateX(calc((1 - var(--o)) * 6px))}
+.ptag,.stag.l,.stag.r{transition:opacity .18s var(--ease-out),transform .18s var(--ease-out)}
 .moods{position:absolute;left:50%;bottom:-26px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:#fff;border-radius:999px;box-shadow:0 14px 34px -12px rgba(14,27,51,.35);z-index:4;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 24px);transition:opacity .3s}
 .moods .mlabel{display:flex;align-items:center;padding:0 14px 0 12px;margin-right:2px;font:700 13px Sora,sans-serif;color:var(--ink);border-right:1px solid var(--line)}
 .mood{min-height:44px;padding:0 16px 0 7px;border-radius:999px;border:0;background:transparent;display:flex;align-items:center;gap:9px;font:600 14px "DM Sans",sans-serif;color:var(--ink);cursor:pointer;transition:background-color .2s ease,color .2s ease,transform .16s var(--ease-out)}
@@ -168,7 +175,8 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 .ss .range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;z-index:5;display:none}
 .ss[data-step="5"] .range{display:block}
 .ss .range:focus-visible ~ .handle .cmp-knob{outline:3px solid var(--blue);outline-offset:3px}
-.stag{position:absolute;left:14px;top:14px;z-index:6;font-size:12.5px;font-weight:700;color:#fff;background:rgba(14,27,51,.65);padding:5px 11px;border-radius:999px;pointer-events:none}
+.stag{position:absolute;left:14px;top:14px;z-index:6;font-size:12.5px;font-weight:700;color:#fff;background:rgba(14,27,51,.65);padding:5px 11px;border-radius:999px;pointer-events:none;white-space:nowrap}
+.stag.r{left:auto;right:14px}
 .ss[data-step="1"] .stag{display:none}
 .box{position:absolute;box-sizing:border-box;border:2px dashed #fff;border-radius:10px;opacity:0;transform:scale(.94);transition:opacity .3s ease,transform .45s var(--ease-out)}
 .ss[data-step="2"] .box{opacity:1;transform:none;transition-delay:calc(var(--pd,0ms) + 120ms)}
@@ -206,7 +214,7 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 
 /* ready to create + footer */
 .req-sec{display:flex;flex-direction:column;justify-content:center;position:relative;padding:60px 0}
-.req-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:40px;background:#fff;border-radius:36px;padding:clamp(26px,4vw,52px);border:1px solid #fff;box-shadow:0 0 0 14px rgba(255,255,255,.6),0 40px 90px -40px rgba(35,80,184,.45),0 20px 60px -30px rgba(200,50,107,.35)}
+.req-card{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:40px;background:#fff;border-radius:36px;padding:clamp(26px,4vw,52px);border:1px solid #fff;box-shadow:0 40px 90px -40px rgba(35,80,184,.45),0 20px 60px -30px rgba(200,50,107,.35)}
 .req-card h2{font-size:clamp(30px,3.6vw,44px);font-weight:800;line-height:1.05}
 .req-card h2 .p{color:var(--pink)}.req-card h2 .b{color:var(--blue)}
 .req-card .intro{display:flex;flex-direction:column;align-items:flex-start}
@@ -250,6 +258,17 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
   .steps,.req-sec{min-height:100svh}
 }
 
+/* mid widths: keep the mood bar on one row (where it floats it overlaps the frame; stacked, a lone wrapped chip looks broken); tighter chips make it fit */
+@media (min-width:701px) and (max-width:1240px){
+  .moods{gap:2px;padding:5px}
+  .moods .mlabel{padding:0 10px 0 9px}
+  .mood{padding:0 12px 0 5px;gap:7px;font-size:13.5px}
+  .mood .sw{width:26px;height:26px}
+}
+/* too narrow for label + four chips in one row: the label takes its own row, as on phones */
+@media (min-width:701px) and (max-width:740px){
+  .moods .mlabel{width:100%;justify-content:center;border-right:0;padding:4px 0 2px}
+}
 @media (max-width:1000px){
   .stagewrap{grid-template-columns:minmax(0,1fr);gap:22px}
   .frail{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
@@ -305,6 +324,7 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
   .pin > span{display:none}
   .ptag{top:8px;font-size:11px;padding:4px 9px}
   .ptag.l{left:8px}.ptag.r{right:8px}
+  .ptag-pre{display:none} /* phones: the mood name alone, so the pill fits its half of the frame */
   .cmp-knob{width:40px;height:40px}
   .filmover .film{padding:14px 6px 6px;gap:5px}
   .filmover .film::before{top:4px;height:4px}
@@ -328,10 +348,11 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
   .box span{font-size:10px;top:-20px;padding:1px 5px}
   .l-detect .box:last-child span{top:-14px} /* Person 3 sits just below Person 2's label on a small stage */
   .stag{left:8px;top:8px;font-size:11px;padding:3px 9px}
+  .stag.r{left:auto;right:8px}
   .copy h3{font-size:22px}
   .peek{left:8px;bottom:8px}
   .peek-tip{font-size:11.5px;padding:5px 8px}
-  .req-card{border-radius:28px;box-shadow:0 0 0 8px rgba(255,255,255,.6),0 40px 90px -40px rgba(35,80,184,.45),0 20px 60px -30px rgba(200,50,107,.35)}
+  .req-card{border-radius:28px}
   .req-card .intro .btn{align-self:stretch;border-radius:16px}
   .req-card{padding:22px 18px}
   .req-card table{min-width:0;table-layout:fixed;font-size:14px}
@@ -349,5 +370,6 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 @media (prefers-reduced-motion:reduce){
   .mp *,.mp *::before,.mp *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}
   .rv,.pin,.box,.filmover .film,.cmp-color,.links,.btn,.tab,.mood,.peek,.peek-tip,.menu-btn,.frail button{transition-property:opacity,background-color,color,visibility!important;transition-delay:0s!important}
-  .pin,.box,.filmover .film,.links{transform:none!important}
+  .pin,.box,.filmover .film,.links,.ptag,.stag{transform:none!important}
+  .ptag,.stag{transition-property:opacity!important}
 }

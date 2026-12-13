@@ -4,6 +4,7 @@ import sceneColor from '../assets/landing/scene-color.svg';
 import { BOXES, MOODS, OBJECTS, STEPS, prefersReducedMotion, type MoodKey } from './data';
 import { Grades, Knob, Swatch, UploadIcon } from './parts';
 import { useReveal } from './useReveal';
+import { usePillFade } from './usePillFade';
 
 /** Shrinking gaps so the boxes and pins land as one wave. */
 const WAVE = ['0ms', '60ms', '100ms', '130ms', '150ms'];
@@ -30,6 +31,7 @@ export default function Steps() {
   const [holding, setHolding] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const railRef = useRef<HTMLOListElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [sectionRef] = useReveal<HTMLElement>(0.12);
 
   // On phones the tab row scrolls sideways: keep the chosen step in view without moving the page.
@@ -43,6 +45,9 @@ export default function Steps() {
   const current = STEPS[step - 1];
   const moodLabel = MOODS.find((m) => m.key === mood)!.label;
   const tag = holding ? 'Original' : current.tag || moodLabel;
+  // Results compares two sides, so each side gets its own pill; holding shows the whole original.
+  const split2 = step === 5 && !holding;
+  usePillFade(stageRef, '.stag', [split2]);
 
   const onTabKey = (e: KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -88,7 +93,7 @@ export default function Steps() {
         </ol>
 
         <div className="bench" id="step-panel" role="tabpanel" aria-live="polite">
-          <div className={`ss${holding ? ' holding' : ''}`} data-step={step} style={{ '--split': split } as CSSProperties}>
+          <div className={`ss${holding ? ' holding' : ''}`} data-step={step} ref={stageRef} style={{ '--split': split } as CSSProperties}>
             <div className="lay base"><img src={sceneGray} alt="Original black-and-white frame" /></div>
             <div className="lay l-detect">
               {BOXES.map((b, i) => (
@@ -136,7 +141,14 @@ export default function Steps() {
               aria-label="Compare original and result"
             />
             <div className="handle"><Knob /></div>
-            <span className="stag">{tag}</span>
+            {split2 ? (
+              <>
+                <span className="stag l">Original</span>
+                <span className="stag r">{current.tag}</span>
+              </>
+            ) : (
+              <span className="stag">{tag}</span>
+            )}
             {/* Compact press-and-hold peek: the step frame is the subject, so the control stays small and in a corner. */}
             <button
               className="peek"

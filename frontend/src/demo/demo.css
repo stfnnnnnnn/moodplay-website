@@ -92,10 +92,11 @@
   & .topbar.step nav[data-fade=lr]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
   & .tb-l, & .tb-r{display:flex;align-items:center;gap:14px;min-width:0}
   & .tb-r{justify-content:flex-end}
-  /* step pages: Home and Back as quiet 44px icon buttons after the wordmark (task B1, owner fix round 1). Their names
-     show as a small tooltip after 400ms of hover, or on keyboard focus. */
-  & .topbar.step .tb-l{gap:2px}
-  & .topbar.step .wmk{margin-right:14px}
+  /* step pages: Back as a quiet 44px icon button before the wordmark (round 14 D2; no Home button, the wordmark goes to
+     the landing page). Its name shows as a small tooltip after 400ms of hover, or on keyboard focus. The button pulls
+     10px into the gutter so its arrow, not its hover circle, lines up with the page content below. */
+  & .topbar.step .tb-l{gap:6px}
+  & .topbar.step .tb-back{margin-left:-10px}
   & .tb-ico{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:999px;color:var(--ink-2);text-decoration:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color .15s,color .15s}
   /* press feedback scales the icon only: scaling the link would make it the tooltip's containing block, so a showing
      tooltip would jump while pressed */
@@ -107,13 +108,13 @@
     opacity:0;transform:translate(-50%,-3px);transition:opacity .15s var(--ease),transform .15s var(--ease)}
   @media (hover:hover) and (pointer:fine){& .tb-ico:hover::after{opacity:1;transform:translate(-50%,0);transition-delay:.4s}}
   & .tb-ico:focus-visible::after{opacity:1;transform:translate(-50%,0);transition-delay:.4s}
-  /* the first icon's tooltip starts at its left edge on a phone, so it never runs off-screen */
   /* Escape hides a showing tooltip (WCAG 1.4.13; TopBar sets data-tipoff until the pointer or focus leaves) */
   & .tb-ico[data-tipoff]::after{opacity:0;transition:none}
-  /* one tooltip at a time: while an icon has keyboard focus, the other icon's tooltip stays hidden (on a phone they would
-     hang from the same gutter and stack) */
-  & .tb-l:has(.tb-ico:focus-visible) .tb-ico:not(:focus-visible)::after{opacity:0;transition:none}
-  /* phones: the tooltip hangs from the left edge of the wordmark group (the page gutter), not from the icon, so even a long
+  /* Back sits at the page's left edge: its tooltip starts at the button's left edge instead of centring, so it never runs
+     off-screen */
+  & .tb-ico.tb-back::after{left:0;transform:translate(0,-3px)}
+  & .tb-ico.tb-back:is(:hover,:focus-visible)::after{transform:none}
+  /* phones: the tooltip hangs from the left edge of the Back + wordmark group (the page gutter), not from the icon, so even a long
      "Back to <file name>" stays on screen; it is capped at the window width and ends in an ellipsis (the accessible
      name keeps the full text) */
   @media (max-width:767px){

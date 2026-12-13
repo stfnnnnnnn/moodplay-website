@@ -12,8 +12,8 @@ import { SyncedPlayers } from '../parts/SyncedPlayers';
 /* Results (v5-results.html + owner round 3): the original and colorized video on one playhead (SyncedPlayers),
    and the summary card titled by the file name: one Change for the object colours, one for the mood, then the
    downloads. No pills above the video, no clip length, no "applied to the whole clip" subtext.
-   The demo cannot make a real file, so "Download video (MP4)" stays the page's one pink button but is
-   disabled with "Available in the app" (the same for "Object colors only"). */
+   The demo cannot make a real file, so "Download video (MP4)" stays the highlighted (pink-tint) row but is
+   inactive with "Available in the app" (the same for "Object colors only"). */
 
 const DL = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>;
 
@@ -76,27 +76,25 @@ export default function Results() {
             </ul>
           </section>
 
+          {/* one list of three rows on the same left edge (owner, round 14 D4): the icon column, then the label with its
+              sub-label. Download video is the highlighted row (pink tint); the demo cannot save a file, so both downloads
+              say "Available in the app" (its sub-label) and stay inactive. */}
           <div className="out">
-            <button className="btn btn-pink btn-lg" type="button" id="dl" aria-disabled="true" aria-describedby="dlNote" data-tour="btn_download"
+            <button className="orow-dl prime" type="button" id="dl" aria-disabled="true" aria-describedby="dlNote" data-tour="btn_download"
               onClick={e => e.preventDefault()}>
-              {DL}Download video (MP4)
+              {DL}<span className="lbl">Download video (MP4)<small id="dlNote" aria-hidden="true">Available in the app</small></span>
             </button>
-            <p className="dlnote" id="dlNote">Available in the app</p>
-            <div className="alt">
-              {mood && (
-                <>
-                  <button className="btn btn-quiet two" type="button" data-dl aria-disabled="true" aria-describedby="dlNote" data-tour="btn_download"
-                    onClick={e => e.preventDefault()}>
-                    {DL}<span className="lbl">Object colors only<small>MP4 without the mood</small></span>
-                  </button>
-                  <hr />
-                </>
-              )}
-              <button className="btn btn-quiet" type="button" onClick={() => go('upload')}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                Start a new video
+            {mood && (
+              <button className="orow-dl" type="button" data-dl aria-disabled="true" aria-describedby="dlNote" data-tour="btn_download"
+                onClick={e => e.preventDefault()}>
+                {DL}<span className="lbl">Object colors only<small>MP4 without the mood</small></span>
               </button>
-            </div>
+            )}
+            <hr />
+            <button className="orow-dl" type="button" onClick={() => go('upload')}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <span className="lbl">Start a new video</span>
+            </button>
           </div>
         </aside>
       </main>

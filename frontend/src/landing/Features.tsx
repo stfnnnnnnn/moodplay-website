@@ -4,6 +4,7 @@ import sceneColor from '../assets/landing/scene-color.svg';
 import { FILM_FRAMES, MOODS, OBJECTS, prefersReducedMotion, type MoodKey } from './data';
 import { Grades, Knob, Swatch } from './parts';
 import { useReveal } from './useReveal';
+import { usePillFade } from './usePillFade';
 
 /** Entry delays for the object pins: shrinking gaps read as one wave, not a queue. */
 const PIN_DELAY = ['0ms', '60ms', '100ms', '130ms', '150ms'];
@@ -65,6 +66,7 @@ export default function Features() {
   };
 
   const moodLabel = MOODS.find((m) => m.key === mood)!.label;
+  usePillFade(cmpRef, '.ptag', []);
 
   return (
     <section className="feats" id="features" aria-labelledby="fh" data-rv ref={sectionRef}>
@@ -105,7 +107,7 @@ export default function Features() {
                 ))}
               </div>
               <span className="ptag l">Original</span>
-              <span className="ptag r">MoodPlay with <span className="mood-label">{moodLabel}</span></span>
+              <span className="ptag r"><span className="ptag-pre">MoodPlay with </span><span className="mood-label">{moodLabel}</span></span>
               <div className="filmover" aria-hidden={spot !== 2}>
                 <div className="film">
                   {FILM_FRAMES.map((f) => (

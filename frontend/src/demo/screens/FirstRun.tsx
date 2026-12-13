@@ -51,7 +51,7 @@ export default function FirstRun() {
   const auto = useRef<{ t: number | null; left: number; t0: number }>({ t: null, left: HOLD, t0: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
-  const wmkRef = useRef<HTMLSpanElement>(null);
+  const wmkRef = useRef<HTMLAnchorElement>(null);
   const glide = useRef<Animation | null>(null);
   const glideFrom = useRef<Box | null>(null);
 
@@ -250,7 +250,8 @@ export default function FirstRun() {
         <span className="fr-bloom" style={{ width: 520, height: 520, left: '28%', bottom: -340, background: 'rgba(255,206,224,.55)' }} aria-hidden="true" />
 
         <header className="fr-top">
-          <span className="wmk" aria-label="MoodPlay" ref={wmkRef}><span className="m">Mood</span><span className="p">Play</span></span>
+          {/* the wordmark links to the website's landing page on every demo screen (owner, round 14 D1) */}
+          <a className="wmk" href={import.meta.env.BASE_URL || '/'} aria-label="MoodPlay website" ref={wmkRef}><span className="m">Mood</span><span className="p">Play</span></a>
         </header>
 
         <main>

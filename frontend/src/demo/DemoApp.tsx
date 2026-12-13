@@ -4,6 +4,7 @@ import './demo.css';
 import { DemoProvider, useDemo, useDemoExtra } from './store';
 import { PROJECT_SCREENS, hasScreenParam, introFromUrl, screenFromUrl, withoutIntro, type Screen, type ScreenProps } from './nav';
 import { DemoUiContext, navFocus, prefersReducedMotion, type DemoUi } from './ui';
+import { pageScrollTo } from '../scroller';
 import FirstRun from './screens/FirstRun';
 import Home from './screens/Home';
 import Upload from './screens/Upload';
@@ -83,7 +84,7 @@ function Shell() {
       const leavesIntro = from.screen === 'intro' && next.screen !== 'intro';
       const apply = () => {
         if (leavesIntro) { markFirstRunSeen(); setForceIntro(false); }
-        setRoute(next); window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        setRoute(next); pageScrollTo(0);
       };
       const doc = document as DocWithVT;
       if (doc.startViewTransition && !prefersReducedMotion() && document.visibilityState === 'visible') {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { TourStep } from './steps';
+import { pageScrollHeight, pageScrollTo, pageScrollTop, pageViewHeight } from '../../scroller';
 
 /* The tour's spotlight engine (ported from docs/design/tools/mockup-sources/tour/engine.html):
    - reveal: the target is scrolled fully into view inside every scrollable ancestor (innermost first), then
@@ -9,7 +10,8 @@ import type { TourStep } from './steps';
    - re-measured on scroll (capture), resize, a ResizeObserver on the target, and every animation frame;
    - everything outside the card and the target is inert (only what the engine set is restored);
    - the card sits beside the target (preferred sides, then the others); when no side fits it scrolls the
-     window to make room, and as a last resort lights only the target's top part so the card never covers it.
+     window to make room, and as a last resort lights only the target's top part so the card never covers it
+     (ending on an item's edge: whole cards, never half a row of a wrapped grid);
    Motion: the cut-out and its ring move with clip-path (220ms), the card fades and slides 8px (180ms),
    both cubic-bezier(.2,.8,.2,1). Reduced motion: instant moves, no slide. */
 
@@ -17,6 +19,8 @@ export interface Rect { l: number; t: number; r: number; b: number; w: number; h
 interface Pos { x: number; y: number; dx: number; dy: number; cut?: Rect }
 
 const M = 16, GAP = 16, PAD = 6;
+/** How long after a reveal a page still settling (late content above the target) gets the target revealed again. */
+const SETTLE = 2500;
 /** Longest a hold between screens may last before the tour gives the page back (a navigation that never lands). */
 const HOLD_MAX = 1500;
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
@@ -63,11 +67,18 @@ function reveal(list: HTMLElement[]) {
     const d = delta(union(list), inner(p));
     if (Math.abs(d) > .5) p.scrollTo({ top: p.scrollTop + d, behavior: 'instant' });
   });
-  const se = document.scrollingElement ?? document.documentElement;
-  if (se.scrollHeight > innerHeight + 1) {
-    const d = delta(union(list), { t: 0, b: innerHeight });
-    if (Math.abs(d) > .5) window.scrollTo({ top: scrollY + d, behavior: 'instant' });
+  // then the page itself (the window, or body on desktop: src/scroller.ts)
+  const vh = pageViewHeight();
+  if (pageScrollHeight() > vh + 1) {
+    const d = delta(union(list), { t: 0, b: vh });
+    if (Math.abs(d) > .5) pageScrollTo(pageScrollTop() + d);
   }
+}
+/** Where the target sits, how tall it is, and how far everything around it is scrolled: tells a layout shift (or a
+ * target still growing) from a scroll. */
+function anchorOf(list: HTMLElement[], at = performance.now()) {
+  const u = union(list);
+  return { sc: clippers(list[0]).reduce((a, p) => a + p.scrollTop, 0) + pageScrollTop(), t: u.t, h: u.b - u.t, at };
 }
 function visRect(list: HTMLElement[]) {
   const u = union(list), v = { l: Math.max(0, u.l), t: Math.max(0, u.t), r: Math.min(innerWidth, u.r), b: Math.min(innerHeight, u.b) };
@@ -92,7 +103,30 @@ function rr(l: number, t: number, w: number, h: number, r: number) {
 }
 
 /** Card beside the target: preferred sides, then the others; else the target's top part is lit with the card under it; else the corner covering least. */
-function place(r: Rect | null, s: TourStep, cw: number, ch: number): Pos & { side: boolean } {
+/**
+ * Where to end a partly lit target so the cut never runs through one of its items (a project card in a grid that
+ * wrapped to a second row, say): the lowest bottom edge of an item of a target (its children of about the same size, below
+ * any single-child wrappers) that still fits above `room`,
+ * padded like the cut-out. Null when no whole item fits (a single tall item): the caller then cuts at `room`.
+ */
+function itemCut(list: HTMLElement[] | null | undefined, top: number, room: number): number | null {
+  let best: number | null = null;
+  (list ?? []).forEach(t => {
+    // through single-child wrappers (a framework's layout divs) to the level that holds the items
+    let n: Element = t;
+    while (n.children.length === 1) n = n.children[0];
+    // items are the children of about the same size (a header row or a divider is not an item)
+    const boxes = Array.from(n.children).map(c => c.getBoundingClientRect()).filter(b => b.height >= 1);
+    const big = Math.max(0, ...boxes.map(b => b.height));
+    boxes.forEach(b => {
+      const e = b.bottom + PAD;
+      if (b.height >= big * 0.4 && e <= room && e - top >= 56 && (best == null || e > best)) best = e;
+    });
+  });
+  return best;
+}
+
+function place(r: Rect | null, s: TourStep, cw: number, ch: number, list?: HTMLElement[] | null): Pos & { side: boolean } {
   const W = innerWidth, H = innerHeight;
   const cl = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
   if (!r) return { x: (W - cw) / 2, y: (H - ch) / 2, dx: 0, dy: 6, side: true };
@@ -105,11 +139,13 @@ function place(r: Rect | null, s: TourStep, cw: number, ch: number): Pos & { sid
   };
   const order = (s.place || 'right left bottom top').split(' ').filter(Boolean).concat(['right', 'left', 'bottom', 'top']);
   for (const k of order) if (c[k]?.ok) return { ...c[k], side: true };
-  // no side fits: light the top part (the rest is a scroll away) and put the card under it
+  // no side fits: light the top part (the rest is a scroll away) and put the card under it. The cut ends on an
+  // item's edge when one fits (whole cards of a wrapped grid, never half a row), else at the room left.
   const room = H - M - ch - GAP;
   if (room - r.t >= 56) {
-    const cut = { ...r, b: room, h: room - r.t };
-    return { x: cl(cx - cw / 2, M, W - M - cw), y: room + GAP, dx: 0, dy: -8, cut, side: false };
+    const end = Math.min(r.b, itemCut(list, r.t, room) ?? room);
+    const cut = { ...r, b: end, h: end - r.t };
+    return { x: cl(cx - cw / 2, M, W - M - cw), y: end + GAP, dx: 0, dy: -8, cut, side: false };
   }
   let best: Pos & { a: number } | null = null;
   for (const [x, y] of [[M, M], [W - M - cw, M], [M, H - M - ch], [W - M - cw, H - M - ch]]) {
@@ -122,7 +158,7 @@ function place(r: Rect | null, s: TourStep, cw: number, ch: number): Pos & { sid
 export function useSpotlight(cardRef: RefObject<HTMLDivElement | null>, rootRef: RefObject<HTMLDivElement | null>) {
   const st = useRef({
     step: null as TourStep | null, list: null as HTMLElement[] | null, rect: null as Rect | null, shown: false, cardPos: null as Pos | null,
-    painted: undefined as Rect | null | undefined, inerted: new Set<Element>(), raf: 0, ro: null as ResizeObserver | null, mo: null as MutationObserver | null, dirty: true, relock: 0, holdT: 0,
+    painted: undefined as Rect | null | undefined, inerted: new Set<Element>(), raf: 0, ro: null as ResizeObserver | null, mo: null as MutationObserver | null, dirty: true, relock: 0, holdT: 0, anchor: null as ReturnType<typeof anchorOf> | null,
   });
 
   const api = useMemo(() => {
@@ -194,19 +230,27 @@ export function useSpotlight(cardRef: RefObject<HTMLDivElement | null>, rootRef:
       if (!card || !s.step) return null;
       const r = measure(s.list);
       s.rect = r;
-      const p = place(r, s.step, card.offsetWidth, card.offsetHeight);
+      const p = place(r, s.step, card.offsetWidth, card.offsetHeight, s.list);
       paint(p.cut ?? r, animate);
       if (!s.cardPos || Math.abs(p.x - s.cardPos.x) > 1 || Math.abs(p.y - s.cardPos.y) > 1 || slide) moveCard(p, slide);
       return p;
     };
 
     /* ---- follow the target through resize, scroll, re-render and the page's own transitions ---- */
-    const track = () => {
+    const track = (time: number) => {
       s.raf = requestAnimationFrame(track);
       if (s.relock) { s.relock = 0; lock(); } // also while held between screens: the new screen mounts inert
       if (!s.shown || !s.step) return;
       // targets the page re-renders are queried again
       if (s.step.sel && (!s.list || s.list.some(e => !e.isConnected))) { s.list = queryTargets(s.step.sel); watch(); lock(); s.dirty = true; }
+      // content that lands after the reveal (above the target, say) moves or grows it without a scroll: reveal it again, so the
+      // spotlight keeps its margin instead of a stale offset; only for a moment, and never after someone scrolls
+      const a = s.anchor;
+      if (a && s.list && time - a.at < SETTLE) {
+        const now = anchorOf(s.list, a.at);
+        if (Math.abs(now.sc - a.sc) > .5) s.anchor = null;
+        else if (Math.abs(now.t - a.t) > 1 || Math.abs(now.h - a.h) > 1) { reveal(s.list); s.anchor = anchorOf(s.list, a.at); s.dirty = true; }
+      }
       const r = measure(s.list);
       if (!s.dirty && same(r, s.rect)) return;
       s.dirty = false;
@@ -244,7 +288,7 @@ export function useSpotlight(cardRef: RefObject<HTMLDivElement | null>, rootRef:
         const root = rootRef.current, card = cardRef.current;
         window.clearTimeout(s.holdT); s.holdT = 0;
         if (!root || !card) return;
-        s.step = step; s.list = queryTargets(step.sel);
+        s.step = step; s.list = queryTargets(step.sel); s.anchor = null;
         if (s.list) reveal(s.list);
         watch(); lock(); start();
         root.setAttribute('data-on', '');
@@ -253,16 +297,16 @@ export function useSpotlight(cardRef: RefObject<HTMLDivElement | null>, rootRef:
           if (!o.isCurrent()) return;
           s.list = queryTargets(step.sel);
           // nothing fits beside the target: scroll the window so the card fits under it (or over it)
-          const r0 = measure(s.list), p0 = place(r0, step, card.offsetWidth, card.offsetHeight);
-          const se = document.scrollingElement ?? document.documentElement;
-          if (r0 && s.list && !p0.side && se.scrollHeight > innerHeight + 1) {
+          const r0 = measure(s.list), p0 = place(r0, step, card.offsetWidth, card.offsetHeight, s.list);
+          if (r0 && s.list && !p0.side && pageScrollHeight() > pageViewHeight() + 1) {
             // the card goes under the target: its top just inside the window (a taller target shows its top part)
-            window.scrollTo({ top: scrollY + union(s.list).t - M, behavior: 'instant' });
+            pageScrollTo(pageScrollTop() + union(s.list).t - M);
           }
           requestAnimationFrame(() => {
             if (!o.isCurrent()) return;
             const instant = o.first || o.reduce;
             s.cardPos = null;
+            s.anchor = s.list ? anchorOf(s.list) : null;
             card.removeAttribute('data-st');
             layout(!instant, false);
             s.shown = true; s.dirty = false;

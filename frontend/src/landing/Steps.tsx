@@ -63,8 +63,8 @@ export default function Steps() {
 
   return (
     <section className="steps" id="steps" aria-labelledby="sh" data-rv ref={sectionRef}>
-      <span className="sbloom" style={{ width: 680, height: 680, left: -340, top: '8%', background: 'radial-gradient(closest-side, #FFD6E5 35%, #FFD6E500 100%)' }} aria-hidden="true" />
-      <span className="sbloom" style={{ width: 720, height: 720, right: -360, bottom: '2%', background: 'radial-gradient(closest-side, #D3E2FB 35%, #D3E2FB00 100%)' }} aria-hidden="true" />
+      <span className="sbloom" data-edge-bloom data-edge-z="-1" style={{ width: 680, height: 680, left: -340, top: '8%', background: 'radial-gradient(closest-side, #FFD6E5 35%, #FFD6E500 100%)' }} aria-hidden="true" />
+      <span className="sbloom" data-edge-bloom data-edge-z="-1" style={{ width: 720, height: 720, right: -360, bottom: '2%', background: 'radial-gradient(closest-side, #D3E2FB 35%, #D3E2FB00 100%)' }} aria-hidden="true" />
       <div className="steps-head">
         <h2 id="sh" className="rv">See each step</h2>
         <p className="rv" style={{ '--d': '80ms' } as CSSProperties}>Five steps from a black-and-white clip to a finished video. Pick a step, then hold the eye on the frame to see the original.</p>

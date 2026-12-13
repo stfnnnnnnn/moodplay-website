@@ -4,6 +4,7 @@ import { Scene } from '../scene';
 import { useDemo } from '../store';
 import { demoHref, go } from '../nav';
 import { prefersReducedMotion } from '../ui';
+import { pageScrollTo, pageScrollTop } from '../../scroller';
 
 /* First run (first-run-v3.html). Once per session (state.firstRunSeen), and on every "Try the demo" (?intro=1):
    1. Launch: the compare handle sweeps across the wordmark and colours it, the stage lights come up,
@@ -71,7 +72,7 @@ export default function FirstRun() {
     if (i === curRef.current) return;
     // every slide starts at its top (phones scroll the page; a slide must not open mid-way, and the name's glide must
     // start from the header where it is painted, not from off-screen). Before any measuring below.
-    if (window.scrollY || window.scrollX) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (pageScrollTop() || window.scrollX) pageScrollTo(0);
     // to or from the welcome: remember where the name is painted now (mid-glide, or the big heading, or the small
     // wordmark); the glide starts from there once the new slide is laid out (layout effect below)
     if (!reduce && (i === 0) !== (curRef.current === 0)) {

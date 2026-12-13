@@ -11,7 +11,8 @@ import { useDemoUi } from '../ui';
 import { CLIP, CLIP_SIZE, clipTime, num as n } from '../format';
 
 /* Upload (v5-upload.html): drop zone (a real file is accepted, only its name is kept), the file card,
-   filmstrip preview + scrub, and every setting from pages/upload.py with a short help line under its title (D5).
+   filmstrip preview + scrub, and every setting from pages/upload.py. Each setting has an info button beside its title that
+   opens its short help line inline under the title (round 15; see InfoButton).
    No trim handle (ruling R1): "Process full video" off shows only the "Max frames to process" slider.
    A project is created only when you click "Detect objects" (never on pick), so removing and re-adding a clip
    cannot make duplicates. The clip facts come from format.ts CLIP (ruling R9). */
@@ -191,11 +192,37 @@ const Range = ({ id, min, max, step, value, onChange, help, text }: { id: string
     style={{ '--v': ((value - min) / (max - min)) * 100 + '%' } as CSSProperties} onChange={e => onChange(+e.target.value)} />
 );
 
+/* A setting's info button (round 15, disclosure pattern). Click, tap, Enter or Space toggles its help line, which opens
+   inline under the title; several can be open at once; Escape closes the focused one. Hover only highlights it: a hover
+   reveal would move the layout under the pointer and does nothing on touch. 24px visual, 44px hit area. */
+function InfoButton({ help, label, open, onToggle }: { help: string; label: string; open: boolean; onToggle: (id: string, open?: boolean) => void }) {
+  return (
+    <button className="info" type="button" aria-label={'About ' + label} aria-expanded={open} aria-controls={help}
+      onClick={() => onToggle(help)}
+      onKeyDown={e => { if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); onToggle(help, false); } }}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.01" /></svg>
+    </button>
+  );
+}
+/* The help line under a title: collapsed to 0 rows until its info button opens it (grid-rows + opacity, upload.css). */
+const Help = ({ id, open, children }: { id: string; open: boolean; children: string }) => (
+  <div className="help-w" data-open={open || undefined}><div className="help-in"><p className="help" id={id}>{children}</p></div></div>
+);
+
 const Panel = memo(function Panel({ on, file, settings: s, set, onRemove, onDetect }: {
   on: boolean; file: { name: string; size: number | null } | null; settings: Settings;
   set: <K extends keyof Settings>(k: K, v: Settings[K]) => void; onRemove: () => void; onDetect: () => void;
 }) {
   const frames = (v: number) => (v === 1 ? '1 frame' : v + ' frames');
+  const [tips, setTips] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = useCallback((id: string, open?: boolean) => setTips(t => {
+    const n = new Set(t);
+    if (open ?? !n.has(id)) n.add(id); else n.delete(id);
+    return n;
+  }), []);
+  // help lines only open while a clip is in (the settings are disabled without one)
+  const tip = (help: string, label: string) => <InfoButton help={help} label={label} open={on && tips.has(help)} onToggle={toggle} />;
+  const hp = (id: string, text: string) => <Help id={id} open={on && tips.has(id)}>{text}</Help>;
   return (
     <aside className="sp-panel card" aria-label="Clip settings">
       <div className="p-body">
@@ -219,14 +246,14 @@ const Panel = memo(function Panel({ on, file, settings: s, set, onRemove, onDete
         <fieldset className="group" id="g1" disabled={!on} data-tour="tut_scene">
           <legend>Scene and resolution</legend>
           <div className="field">
-            <span className="lblgrp"><label className="ulbl" htmlFor="scene">Scene environment</label></span>
-            <p className="help" id="sceneH">The kind of place your clip shows.</p>
+            <span className="lblgrp"><label className="ulbl" htmlFor="scene">Scene environment</label>{tip('sceneH', 'Scene environment')}</span>
+            {hp('sceneH', 'The kind of place your clip shows.')}
             <select className="usel" id="scene" aria-describedby="sceneH" value={s.scene} onChange={e => set('scene', e.target.value)}>
               {SCENES.map(o => <option key={o}>{o}</option>)}
             </select>
           </div>
           <div className="tog" data-tour="tut_resolution">
-            <div className="txt"><span className="lblgrp"><span className="ulbl" id="resL">Processing resolution</span></span><p className="help" id="resH">480p is faster, 720p is sharper.</p></div>
+            <div className="txt"><span className="lblgrp"><span className="ulbl" id="resL">Processing resolution</span>{tip('resH', 'Processing resolution')}</span>{hp('resH', '480p is faster, 720p is sharper.')}</div>
             <div className="seg seg-sm" role="radiogroup" aria-labelledby="resL" aria-describedby="resH">
               {(['720', '480'] as const).map(v => (
                 <label key={v}><input type="radio" name="res" value={v} checked={s.res === v} onChange={() => set('res', v)} /><span>{v}p</span></label>
@@ -234,21 +261,21 @@ const Panel = memo(function Panel({ on, file, settings: s, set, onRemove, onDete
             </div>
           </div>
           <div className="tog">
-            <div className="txt"><span className="lblgrp"><label className="ulbl" htmlFor="bw">Video is black and white</label></span><p className="help" id="bwH">Turn off if the clip already has some color.</p></div>
+            <div className="txt"><span className="lblgrp"><label className="ulbl" htmlFor="bw">Video is black and white</label>{tip('bwH', 'Video is black and white')}</span>{hp('bwH', 'Turn off if the clip already has some color.')}</div>
             <span className="sw-tog"><input type="checkbox" role="switch" id="bw" checked={s.bw} aria-describedby="bwH" onChange={e => set('bw', e.target.checked)} /><span /></span>
           </div>
         </fieldset>
 
-        <fieldset className="group" id="g2" disabled={!on}>
+        <fieldset className="group" id="g2" disabled={!on} data-tour="tut_tracking">
           <legend>Tracking and frames</legend>
           <div className="field" data-tour="tut_keyframe">
-            <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="stride">Tracking frequency</label></span><span className="val">Every {s.stride} frames</span></div>
-            <p className="help" id="strideH">A smaller number checks more often: more accurate, but slower.</p>
+            <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="stride">Tracking frequency</label>{tip('strideH', 'Tracking frequency')}</span><span className="val">Every {s.stride} frames</span></div>
+            {hp('strideH', 'A smaller number checks more often: more accurate, but slower.')}
             <Range id="stride" min={4} max={24} step={1} value={s.stride} onChange={v => set('stride', v)} help="strideH" text={'Every ' + s.stride + ' frames'} />
           </div>
           <div className="field" data-tour="tut_frames_colorize">
-            <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="nfr">Frames to colorize</label></span><span className="val">{frames(s.nfr)}</span></div>
-            <p className="help" id="nfrH">More frames give a fuller result but take longer.</p>
+            <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="nfr">Frames to colorize</label>{tip('nfrH', 'Frames to colorize')}</span><span className="val">{frames(s.nfr)}</span></div>
+            {hp('nfrH', 'More frames give a fuller result but take longer.')}
             <Range id="nfr" min={1} max={150} step={1} value={s.nfr} onChange={v => set('nfr', v)} help="nfrH" text={frames(s.nfr)} />
           </div>
         </fieldset>
@@ -260,21 +287,21 @@ const Panel = memo(function Panel({ on, file, settings: s, set, onRemove, onDete
             </summary>
             <div className="adv-in">
               <div className="tog">
-                <div className="txt"><span className="lblgrp"><label className="ulbl" htmlFor="batch">Use recommended batch size</label></span><p className="help" id="batchH">Turn off only if MoodPlay runs out of memory.</p></div>
+                <div className="txt"><span className="lblgrp"><label className="ulbl" htmlFor="batch">Use recommended batch size</label>{tip('batchH', 'Use recommended batch size')}</span>{hp('batchH', 'Turn off only if MoodPlay runs out of memory.')}</div>
                 <span className="sw-tog"><input type="checkbox" role="switch" id="batch" checked={s.batch} aria-describedby="batchH" aria-controls="batchF" onChange={e => set('batch', e.target.checked)} /><span /></span>
               </div>
               <div className="field sub-field" id="batchF" hidden={s.batch}>
-                <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="chunk">Frames processed at once</label></span><span className="val">{s.chunk} frames</span></div>
-                <p className="help" id="chunkH">Fewer frames use less memory but take longer.</p>
+                <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="chunk">Frames processed at once</label>{tip('chunkH', 'Frames processed at once')}</span><span className="val">{s.chunk} frames</span></div>
+                {hp('chunkH', 'Fewer frames use less memory but take longer.')}
                 <Range id="chunk" min={4} max={64} step={2} value={s.chunk} onChange={v => set('chunk', v)} help="chunkH" text={s.chunk + ' frames'} />
               </div>
               <div className="tog">
-                <div className="txt"><span className="lblgrp"><label className="ulbl" htmlFor="full">Process full video</label></span><p className="help" id="fullH">Turn off to stop after a set number of frames.</p></div>
+                <div className="txt"><span className="lblgrp"><label className="ulbl" htmlFor="full">Process full video</label>{tip('fullH', 'Process full video')}</span>{hp('fullH', 'Turn off to stop after a set number of frames.')}</div>
                 <span className="sw-tog"><input type="checkbox" role="switch" id="full" checked={s.full} aria-describedby="fullH" aria-controls="fullF" onChange={e => set('full', e.target.checked)} /><span /></span>
               </div>
               <div className="field sub-field" id="fullF" hidden={s.full}>
-                <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="maxf">Max frames to process</label></span><span className="val">{s.maxf} frames</span></div>
-                <p className="help" id="maxfH">Frames after this point are left out.</p>
+                <div className="lblrow"><span className="lblgrp"><label className="ulbl" htmlFor="maxf">Max frames to process</label>{tip('maxfH', 'Max frames to process')}</span><span className="val">{s.maxf} frames</span></div>
+                {hp('maxfH', 'Frames after this point are left out.')}
                 <Range id="maxf" min={MAXF.min} max={MAXF.max} step={MAXF.step} value={s.maxf} onChange={v => set('maxf', v)} help="maxfH" text={s.maxf + ' frames'} />
               </div>
             </div>

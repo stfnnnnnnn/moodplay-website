@@ -69,7 +69,7 @@ export default function Features() {
   usePillFade(cmpRef, '.ptag', []);
 
   return (
-    <section className="feats" id="features" aria-labelledby="fh" data-rv ref={sectionRef}>
+    <section className="feats" data-edge-extend id="features" aria-labelledby="fh" data-rv ref={sectionRef}>
       <div className="wrap wide">
         <h2 id="fh" className="rv"><span className="p">Your colors.</span> <span className="b">Your mood.</span></h2>
         <div className="stagewrap" data-spot={spot} ref={wrapRef}>

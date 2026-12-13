@@ -21,3 +21,14 @@ body {
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(35, 80, 184, .28); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(35, 80, 184, .45); }
+
+/* Page scroller. The root (window) scrollbar always paints a flat lane in the canvas colour, whatever its track
+   colour, so where scrollbars take space (a fine pointer that can hover) BODY is the scroll container instead: its
+   scrollbar sits on whatever is behind it (the demo's fixed blooms, the landing's EdgeBlooms strip). Touch and phones
+   keep normal window scrolling (address bar collapse, native overscroll). `screen` keeps print in normal flow.
+   Script that scrolls the page uses src/scroller.ts, which reads this mode from the computed style. */
+@media screen and (hover: hover) and (pointer: fine) {
+  html { overflow: hidden; height: 100%; }
+  body { height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; scroll-timeline: --page block; }
+  body:focus { outline: none; }
+}

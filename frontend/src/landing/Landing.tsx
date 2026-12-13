@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import synaptechx from '../assets/landing/synaptechx-wordmark.png';
 import Features from './Features';
 import Steps from './Steps';
 import { DownloadCta } from './parts';
 import { useReveal } from './useReveal';
+import EdgeBlooms from './EdgeBlooms';
+import { keepPageScroll } from '../scroller';
 import './landing.css';
 
 interface Props {
@@ -47,13 +49,17 @@ export default function Landing({ isSignedIn, isAuthenticating, onSignIn, onShow
   }, [menuOpen]);
   const closeMenu = () => setMenuOpen(false);
 
+  // back/forward and reload come back to the same place (src/scroller.ts: on desktop body scrolls, which the browser
+  // does not restore itself)
+  useLayoutEffect(() => keepPageScroll('landing'), []);
+
   return (
     <div className="mp">
       <a className="skip" href="#main">Skip to content</a>
       <div className="blooms" aria-hidden="true">
-        <i style={bloom('#FFC9DC', { width: 820, height: 820, left: -270, top: -210 })} />
-        <i style={bloom('#C9DCFA', { width: 880, height: 880, right: -310, top: 30 })} />
-        <i style={bloom('#FFE1EC', { width: 520, height: 520, left: '34%', top: 350, opacity: 0.7 })} />
+        <i data-edge-bloom data-edge-z="1" style={bloom('#FFC9DC', { width: 820, height: 820, left: -270, top: -210 })} />
+        <i data-edge-bloom data-edge-z="1" style={bloom('#C9DCFA', { width: 880, height: 880, right: -310, top: 30 })} />
+        <i data-edge-bloom data-edge-z="1" style={bloom('#FFE1EC', { width: 520, height: 520, left: '34%', top: 350, opacity: 0.7 })} />
       </div>
 
       <div className="wrap navwrap">
@@ -84,9 +90,9 @@ export default function Landing({ isSignedIn, isAuthenticating, onSignIn, onShow
         </header>
       </div>
 
-      <svg className="wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C240 10 480 10 720 45s480 50 720 0V90H0z" fill="#EEF3FD" /></svg>
+      <svg className="wave" data-edge-extend viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C240 10 480 10 720 45s480 50 720 0V90H0z" fill="#EEF3FD" /></svg>
       <Features />
-      <svg className="wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30C240 80 480 80 720 45S1200-5 1440 40V0H0z" fill="#EEF3FD" /></svg>
+      <svg className="wave" data-edge-extend viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30C240 80 480 80 720 45S1200-5 1440 40V0H0z" fill="#EEF3FD" /></svg>
 
       <div className="wrap">
         <Steps />
@@ -120,6 +126,7 @@ export default function Landing({ isSignedIn, isAuthenticating, onSignIn, onShow
         </section>
       </div>
       </main>
+      <EdgeBlooms />
     </div>
   );
 }

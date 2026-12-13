@@ -57,9 +57,9 @@ export const STEPS: TourStep[] = [
 
   { page: 'upload', screens: ['upload'], sel: T('tut_sample_clip') + ' | ' + T('tut_clip_slot'), kind: 'act', act: T('tut_sample_btn'), place: 'right',
     t: 'Add a clip', b: 'Drop a black-and-white clip here, or use the sample clip to follow along.', doIt: 'Click Use the sample clip' },
-  { page: 'upload', screens: ['upload'], sel: T('tut_scene'), kind: 'look', needsClip: true, place: 'left',
-    t: 'Tell MoodPlay about the clip', b: 'Pick the kind of place it shows and how sharp to work: 720p is sharper, 480p is faster. Each setting has a short note under its name.' },
-  { page: 'upload', screens: ['upload'], sel: [T('tut_keyframe'), T('tut_frames_colorize'), T('tut_advanced')].join(', '), kind: 'look', needsClip: true, place: 'left',
+  { page: 'upload', screens: ['upload'], sel: T('tut_scene'), kind: 'try', needsClip: true, place: 'left', // try: the i buttons work in the spotlight (round 15)
+    t: 'Tell MoodPlay about the clip', b: 'Pick the kind of place it shows and how sharp to work: 720p is sharper, 480p is faster. Click the i beside a setting to see what it does.' },
+  { page: 'upload', screens: ['upload'], sel: [T('tut_tracking'), T('tut_advanced')].join(', '), kind: 'look', needsClip: true, place: 'left',
     t: 'Choose how closely to track', b: 'Lower tracking frequency and more frames give a better result, but take longer. Leave Advanced alone unless MoodPlay runs out of memory.' },
   { page: 'upload', screens: ['upload'], sel: T('proceed_btn'), kind: 'go', act: T('proceed_btn'), needsClip: true, place: 'left top',
     t: 'Find the objects', b: 'MoodPlay finds each person and thing, then follows it through the whole clip.', doIt: 'Click Detect objects' },

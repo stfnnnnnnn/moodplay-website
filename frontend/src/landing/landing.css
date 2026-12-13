@@ -2,7 +2,8 @@
    Pink + blue only, static background, reduced-motion respected. */
 :root{--ink:#0E1B33;--ink-2:#4E5A70;--line:#E6E4EF;--blue:#2350B8;--blue-deep:#1A3D8F;--blue-soft:#E4ECFA;--pink:#C8326B;--pink-deep:#9E1F50;--pink-soft:#FCE6EE;--band:#EEF3FD;--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1)}
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
-@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+/* smooth on whichever element scrolls the page: html (window scrolling) or body (desktop, see index.css) */
+@media (prefers-reduced-motion:no-preference){html,body{scroll-behavior:smooth}}
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;background:#FAF8FC;overflow-x:hidden}
 .mp a{color:var(--blue)}
@@ -14,6 +15,17 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 .mp button,.mp .btn,.tab,.mood{-webkit-user-select:none;user-select:none}
 .blooms{position:absolute;inset:0 0 auto 0;height:1100px;pointer-events:none;overflow:hidden;z-index:0}
 .blooms i{position:absolute;border-radius:50%}
+/* the blooms behind the page scrollbar (desktop, where body scrolls: index.css). EdgeBlooms.tsx sizes the strip to the
+   scrollbar and copies every [data-edge-bloom] into its track at the same page position; the track follows body's
+   scroll on the compositor (--page scroll timeline). Hidden with window scrolling and in print. */
+.edge-blooms{display:none}
+@media screen and (hover:hover) and (pointer:fine){
+  .edge-blooms{display:block;position:fixed;top:0;right:0;bottom:0;width:0;overflow:hidden;z-index:-1;pointer-events:none}
+  .eb-track{position:absolute;left:0;top:0;width:100%}
+  .eb-track > *{position:absolute;border-radius:50%}
+  @supports (animation-timeline:--page){.eb-track{animation:eb-lift linear both;animation-timeline:--page}}
+}
+@keyframes eb-lift{to{transform:translateY(calc(-1 * var(--range,0px)))}}
 .wrap{max-width:1240px;margin:0 auto;padding:0 clamp(20px,4vw,48px);position:relative;z-index:1}
 .wrap.wide{max-width:1440px}
 .navwrap{z-index:10}

@@ -12,3 +12,12 @@ body {
   color: #0E1B33;
   font-family: 'DM Sans', system-ui, sans-serif;
 }
+
+/* Scrollbars: no white track. The track is transparent (the page shows through) and the thumb is a
+   soft blue-gray, on the page and on every inner scroller (landing and demo). Elements that hide
+   their scrollbar (scrollbar-width:none) keep doing so. */
+:root { scrollbar-color: rgba(35, 80, 184, .28) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(35, 80, 184, .28); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(35, 80, 184, .45); }

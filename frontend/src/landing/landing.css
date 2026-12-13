@@ -208,7 +208,8 @@ body{margin:0;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif;
 .peek{position:absolute;left:14px;bottom:14px;z-index:7;width:44px;height:44px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.94);color:var(--blue);box-shadow:0 6px 18px -6px rgba(14,27,51,.5);cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;transition:background-color .15s ease,color .15s ease,transform .16s var(--ease-out),opacity .25s ease,visibility 0s}
 .peek:active{transform:scale(.92)}
 .peek[aria-pressed="true"]{background:var(--blue);color:#fff}
-.ss[data-step="1"] .peek{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility 0s .2s}
+/* No peek on Upload (nothing to compare) or Results (the drag compare already shows the original). */
+.ss[data-step="1"] .peek,.ss[data-step="5"] .peek{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility 0s .2s}
 .peek-tip{position:absolute;left:calc(100% + 8px);top:50%;transform:translate(-4px,-50%);white-space:nowrap;font:700 12.5px/1.2 "DM Sans",sans-serif;color:#fff;background:rgba(14,27,51,.86);padding:6px 10px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .15s ease,transform .2s var(--ease-out)}
 .peek:focus-visible .peek-tip,.peek[aria-pressed="true"] .peek-tip{opacity:1;transform:translate(0,-50%)}
 

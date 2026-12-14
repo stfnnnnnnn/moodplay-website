@@ -68,33 +68,40 @@
   & .ddot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 15px/1 "DM Sans",sans-serif;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:5;animation:v5-sp-dot 1.8s var(--ease) forwards}
   & .ddot.add{background:var(--blue)} & .ddot.sub{background:var(--ink)}
 
-  /* the tool rail: icon buttons in one column, names as tooltips to their right (on hover after a moment, or on
-     keyboard focus; Esc hides one). Pressed = white; none pressed = no tool (clicks only select) */
-  & .drail{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 6px;min-height:0;overflow:visible;z-index:4;cursor:default;transition:opacity .12s var(--ease)}
-  & .tools, & .shapes{display:flex;flex-direction:column;gap:4px}
-  & .shapes{position:relative;padding-top:7px;animation:v5-sp-arrive .18s var(--ease-out) both}
-  & .shapes::before{content:"";position:absolute;left:8px;right:8px;top:0;height:1px;background:rgba(255,255,255,.16)}
-  /* each tool: its icon with a short name under it (Select, Add, Remove; Auto, Box, Free) */
-  & .drail button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:52px;height:44px;padding:0;border-radius:12px;border:0;background:transparent;color:#DCE3EE;font:600 13px "DM Sans",sans-serif;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
-  @media (hover:hover) and (pointer:fine){& .drail button:hover{background:rgba(255,255,255,.12);color:#fff}}
-  & .drail button:active{transform:scale(.96)}
+  /* the tool rail (round 17 R1): Select, Add and Remove as equal tiles (icon over name), Add's Auto / Box / Free as a
+     small indented group under it while Add is on, then a divider and Undo / Redo at the bottom. Names also show as
+     tooltips to the right (after a moment, or on keyboard focus; Esc hides one). Pressed = white (Remove: pink) */
+  & .drail{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 4px;min-height:0;overflow:visible;z-index:4;cursor:default;transition:opacity .12s var(--ease)}
+  & .tools, & .hist{display:contents}
+  & .shapes{display:flex;flex-direction:column;gap:2px;width:54px;margin:-2px 0 0;padding:3px 0 3px 6px;border-left:2px solid rgba(255,255,255,.22);box-sizing:border-box;animation:v5-sp-arrive .18s var(--ease-out) both}
+  & .sep{width:34px;height:1px;background:rgba(255,255,255,.2);margin:auto 0 3px;flex:none}
+  & .drail button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:54px;height:54px;flex:none;padding:0;border-radius:12px;border:0;background:rgba(255,255,255,.07);color:#cfd5e4;font:600 13px "DM Sans",sans-serif;cursor:pointer;transition:background-color .15s,color .15s,transform .1s,opacity .15s}
+  @media (hover:hover) and (pointer:fine){& .drail button:not(:disabled):hover{background:rgba(255,255,255,.16);color:#fff}}
+  & .drail button:active:not(:disabled){transform:scale(.96)}
+  & .drail button:disabled{opacity:.4;cursor:default}
   & .tools button[aria-pressed=true]{background:#fff;color:var(--ink)}
-  & .shapes button[aria-checked=true]{background:var(--blue);color:#fff}
-  & .tools .k{font-size:18px;line-height:16px;font-weight:700}
-  & .drail button svg{flex:none}
-  & .drail .sl{font:600 10.5px/12px "DM Sans",sans-serif;letter-spacing:.01em;white-space:nowrap}
+  & .tools button.rmtool[aria-pressed=true]{background:var(--pink);color:#fff}
+  & .drail .shapes button{width:100%;height:26px;border-radius:8px;background:transparent;color:#cfd5e4}
+  & .drail .shapes button[aria-checked=true]{background:var(--blue);color:#fff}
+  & .drail button svg{flex:none;width:20px;height:20px}
+  & .drail .sl{font:600 12px/14px "DM Sans",sans-serif;white-space:nowrap}
+  & .drail .shapes .sl{font-size:12px}
   & .drail .tt{position:absolute;left:calc(100% + 8px);top:50%;padding:5px 9px;border-radius:8px;background:#fff;color:var(--ink);font:600 12.5px/1.3 "DM Sans",sans-serif;white-space:nowrap;pointer-events:none;
     box-shadow:0 6px 18px -6px rgba(0,0,0,.45);opacity:0;transform:translate(-3px,-50%);transition:opacity .12s var(--ease),transform .12s var(--ease)}
   @media (hover:hover) and (pointer:fine){& .drail button:hover .tt{opacity:1;transform:translate(0,-50%);transition-delay:.35s}}
   & .drail button:focus-visible .tt{opacity:1;transform:translate(0,-50%);transition-delay:.35s}
   & .drail button[data-tipoff] .tt{opacity:0;transition:none}
   /* (packed tighter in a short viewer, see .dviewer) */
-  @container dview (max-height:320px){& .drail{gap:4px;padding:5px 5px} & .tools, & .shapes{gap:2px} & .shapes{padding-top:5px} & .drail button{height:38px;gap:1px;border-radius:10px} & .drail .sl{font-size:10px;line-height:11px}}
+  @container dview (max-height:400px){& .drail{gap:4px;padding:5px 4px} & .drail button{height:48px;gap:1px} & .drail .shapes button{height:24px} & .drail .sl{line-height:13px}}
   /* the direction pill: one calm line, centred in the band above the picture */
   & .dband{grid-column:2;grid-row:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:0 10px}
   & .vhint{transition:opacity .12s var(--ease);pointer-events:none} /* the pill itself: steps.css */
-  & .vhint.said{background:rgba(255,255,255,.16);color:#fff}
+  & .vhint.said{background:#fff;color:#141a2b;font-weight:600}
   & .vsaid{display:inline;animation:v5-det-in .18s var(--ease-out) both}
+  /* an action message's Undo sits in the pill, in brand blue on a white message pill (round 17 R4) */
+  & .vundo{pointer-events:auto;margin:-2px -8px -2px 8px;padding:0 10px;height:24px;border:0;border-radius:999px;background:transparent;color:#2350B8;font:700 13px/24px "DM Sans",sans-serif;cursor:pointer;vertical-align:top;transition:background-color .15s}
+  @media (hover:hover) and (pointer:fine){& .vundo:hover{background:#eaf0ff}}
+  & .vundo:focus-visible{outline:2px solid #2350B8;outline-offset:1px}
 
   & .scanline{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s var(--ease);border-radius:2px;box-shadow:inset 0 0 0 3px var(--pink)}
   & .runtag{position:absolute;right:14px;top:14px;background:var(--pink);color:#fff;opacity:0;transition:opacity .2s var(--ease);font-variant-numeric:tabular-nums}
@@ -165,10 +172,11 @@
   & .oscroll[data-fade=tb]{-webkit-mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
   & .addname{flex:none}
   & .olist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
-  & .orow{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px 6px 10px;border-radius:14px;cursor:pointer;transition:background-color .15s,box-shadow .15s}
+  & .orow{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 8px 6px 10px;border-radius:14px;cursor:pointer;transition:background-color .15s,box-shadow .15s}
   /* rows below the fold (phones, long lists) skip layout and paint until scrolled near: their crop thumbnails are full scene SVGs */
   & .orow{content-visibility:auto;contain-intrinsic-size:auto 52px}
   @media (hover:hover) and (pointer:fine){& .orow:hover{background:var(--panel-2)}}
+  & .orow.leaving{opacity:0;pointer-events:none;transition:opacity .22s var(--ease)}
   & .orow.sel{background:var(--pink-soft);box-shadow:inset 0 0 0 1.5px rgba(200,50,107,.35)}
   & .orow.sel .obj{box-shadow:0 0 0 3px var(--pink-soft),0 0 0 5px var(--pink)}
   & .crop{position:relative;width:40px;height:40px;border-radius:10px;overflow:hidden;background:#5C5F66}
@@ -181,6 +189,15 @@
   & .rm{display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:999px;border:0;background:transparent;color:var(--ink-3);cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
   @media (hover:hover) and (pointer:fine){& .rm:hover{background:#fff;color:var(--ink)}}
   & .rm:active{transform:scale(.95)}
+  & .rm:disabled{opacity:.4;cursor:default}
+  & .rowmore + .rm{margin-left:-6px}
+  & .rm[aria-expanded=true]{background:#fff;color:var(--ink)}
+  /* a row's ⋯ menu: a fixed layer on the panel's left of the button (the list scrolls and would clip it) */
+  & .rmenu{position:fixed;z-index:30;width:200px;padding:6px;border-radius:12px;background:#fff;border:1px solid var(--line);box-shadow:0 10px 24px rgba(14,27,51,.18);animation:v5-det-in .12s var(--ease-out) both}
+  & .rmenu button{display:block;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 14px "DM Sans",sans-serif;text-align:left;cursor:pointer}
+  & .rmenu button.danger{color:var(--pink-deep)}
+  @media (hover:hover) and (pointer:fine){& .rmenu button:hover{background:var(--panel-2)}}
+  & .rmenu button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;background:var(--panel-2)}
 
   & .addname{display:flex;flex-direction:column;gap:6px;padding-top:14px;border-top:1px solid var(--line-2)}
   & .addname label{font-size:13.5px;font-weight:600}
@@ -217,17 +234,17 @@
   }
   @media (max-width:767px){
     --lw:84px;
-    /* phones: a picture about 130px tall cannot hold a column of 44px tools, so the rail lies along the top
-       (tools left, shape choice right), then the direction line, then the picture (ruling, round 16 R5) */
+    /* phones: a picture about 130px tall cannot hold a column of tiles, so the rail lies along the top: Select, Add,
+       Remove, Undo, Redo in one row, Add's Auto / Box / Free as a second row under it (round 17 R1) */
     --band:30px;
     & .dviewer{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
-    & .drail{grid-column:1;grid-row:1;flex-direction:row;justify-content:space-between;padding:6px 6px 0}
-    & .tools, & .shapes{flex-direction:row}
-    & .shapes{padding-top:0}
-    & .shapes::before{display:none}
-    & .drail button{width:auto;min-width:44px;height:48px;padding:0 6px}
+    & .drail{grid-column:1;grid-row:1;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:stretch;padding:6px 6px 0;gap:4px}
+    & .sep{display:none}
+    & .shapes{order:10;flex-direction:row;flex:0 0 100%;width:auto;margin:0;padding:3px 0 3px 8px;gap:4px;border-left-width:0;border-top:0}
+    & .drail button{width:auto;flex:1 1 0;min-width:44px;height:48px;padding:0 2px}
+    & .drail .shapes button{height:36px;flex:1 1 0}
     & .drail .tt{display:none}
-    & .dband{grid-column:1;grid-row:2;min-height:var(--band);padding:4px 8px}
+    & .dband{grid-column:1;grid-row:2;min-height:46px;padding:4px 8px}
     /* a phone's line is narrow: the direction wraps to a second line rather than losing its end */
     & .vhint{padding:3px 10px;border-radius:12px;font-size:12px;line-height:16px;white-space:normal;text-align:center}
     & .dcell{grid-column:1;grid-row:3;container-type:inline-size;display:block}

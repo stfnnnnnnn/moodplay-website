@@ -9,7 +9,7 @@ import { pageScrollTo, pageScrollTop } from '../../scroller';
 /* First run (first-run-v3.html). Once per session (state.firstRunSeen), and on every "Try the demo" (?intro=1):
    1. Launch (1.25 s): the compare handle sweeps across the wordmark and colours it, the stage lights come up,
       then the wordmark flies into the welcome heading (550 ms) while the dark backdrop wipes away.
-   2. Welcome holds 1.5 s (the timer pauses while the tab is hidden). Leaving it, the big "MoodPlay" glides up into the
+   2. Welcome holds 4 s (the timer pauses while the tab is hidden). Leaving it, the big "MoodPlay" glides up into the
       small top-left wordmark (420 ms) as the features page fades in under it (and back on Back) (task C).
       Launch + welcome + hand-off = about 3.75 s (owner, round 16 R2: 3.5 to 4 s).
       A click or key at any moment skips to the same hand-off, from wherever the name is painted: during the launch the
@@ -22,7 +22,7 @@ import { pageScrollTo, pageScrollTop } from '../../scroller';
 /** the launch plays this long before its wordmark flies into the welcome heading, in FLY_MS */
 const FLY_AT = 1250, FLY_MS = 550;
 /** the welcome holds this long once the name has landed (reduced motion: the whole welcome, no launch) */
-const HOLD = 1500, HOLD_REDUCED = 3300;
+const HOLD = 4000, HOLD_REDUCED = 5800;
 const SCREENS = 3;
 /* the hand-off to the features page (the name glides into the top-left wordmark): the same pace for the natural end,
    an early skip and a slide change to or from the welcome (round 16 R2: about 350 to 450 ms) */

@@ -72,6 +72,10 @@
      small indented group under it while Add is on, then a divider and Undo / Redo at the bottom. Names also show as
      tooltips to the right (after a moment, or on keyboard focus; Esc hides one). Pressed = white (Remove: pink) */
   & .drail{grid-column:1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:7px 4px;min-height:0;overflow:visible;z-index:4;cursor:default;transition:opacity .12s var(--ease)}
+  /* round 19: the rail starts at the picture's top edge, is no taller than the picture and sits 10px left of it (tile edge
+     to picture edge). --fw = the picture's width, worked out from the viewer exactly as .dframe does; the picture is
+     centred in its cell, so the rail slides over by half the spare width */
+  @media (min-width:768px){& .drail{--fw:min(calc(100cqw - var(--rail)),calc((100cqh - var(--band)) * 2.33333));align-self:start;height:calc(var(--fw) * 3 / 7);margin-top:calc(var(--band) + (100cqh - var(--band) - var(--fw) * 3 / 7) / 2);padding-top:0;padding-bottom:0;transform:translateX(calc((100cqw - var(--rail) - var(--fw)) / 2 - 6px))}}
   & .tools, & .hist{display:contents}
   & .shapes{display:flex;flex-direction:column;gap:2px;width:54px;margin:-2px 0 0;padding:3px 0 3px 6px;border-left:2px solid rgba(255,255,255,.22);box-sizing:border-box;animation:v5-sp-arrive .18s var(--ease-out) both}
   & .sep{width:34px;height:1px;background:rgba(255,255,255,.2);margin:auto 0 3px;flex:none}
@@ -92,7 +96,8 @@
   & .drail button:focus-visible .tt{opacity:1;transform:translate(0,-50%);transition-delay:.35s}
   & .drail button[data-tipoff] .tt{opacity:0;transition:none}
   /* (packed tighter in a short viewer, see .dviewer) */
-  @container dview (max-height:400px){& .drail{gap:4px;padding:5px 4px} & .drail button{height:48px;gap:1px} & .drail .shapes button{height:24px} & .drail .sl{line-height:13px}}
+  @container dview (max-height:450px){& .drail{gap:4px} & .drail button{height:48px;gap:1px} & .drail .shapes button{height:24px} & .drail .sl{line-height:13px}}
+  @container dview (max-height:380px){& .drail{gap:3px} & .drail button{height:44px} & .drail .shapes button{height:22px}}
   /* the direction pill: one calm line, centred in the band above the picture */
   & .dband{grid-column:2;grid-row:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:0 10px}
   & .vhint{transition:opacity .12s var(--ease);pointer-events:none} /* the pill itself: steps.css */
@@ -240,13 +245,13 @@
        Remove, Undo, Redo in one row, Add's Auto / Box / Free as a second row under it (round 17 R1) */
     --band:30px;
     & .dviewer{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
-    & .drail{grid-column:1;grid-row:1;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:stretch;padding:6px 6px 0;gap:4px}
+    & .drail{grid-column:1;grid-row:2;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:stretch;padding:0 0 6px;gap:4px}
     & .sep{display:none}
     & .shapes{order:10;flex-direction:row;flex:0 0 100%;width:auto;margin:0;padding:3px 0 3px 8px;gap:4px;border-left-width:0;border-top:0}
     & .drail button{width:auto;flex:1 1 0;min-width:44px;height:48px;padding:0 2px}
     & .drail .shapes button{height:36px;flex:1 1 0}
     & .drail .tt{display:none}
-    & .dband{grid-column:1;grid-row:2;min-height:46px;padding:4px 8px}
+    & .dband{grid-column:1;grid-row:1;min-height:46px;padding:4px 8px}
     /* a phone's line is narrow: the direction wraps to a second line rather than losing its end */
     & .vhint{padding:3px 10px;border-radius:12px;font-size:12px;line-height:16px;white-space:normal;text-align:center}
     & .dcell{grid-column:1;grid-row:3;container-type:inline-size;display:block}

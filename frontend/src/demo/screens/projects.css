@@ -89,11 +89,11 @@
   & .facts1 .rn{font-size:14.5px}
   & .sum .cta{margin-top:24px}
   & .sum .cta .btn-pink{width:100%;min-height:56px;font-size:16.5px}
-  & .sum .sec-acts{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:8px;margin-top:10px}
+  & .sum .sec-acts{display:grid;gap:8px;margin-top:10px}
   & .sum .sec-acts .btn{min-height:46px}
-  & .sum .sec-acts .more{width:46px;padding:0}
+  & .sum-name h1{flex:1;min-width:0}
   & .more-wrap{position:relative;flex:none}
-  & .more-wrap .menu{top:54px;right:0}
+  & .more-wrap .menu{top:44px;right:0}
   & .ask{display:none;margin-top:14px;padding:14px 16px;border-radius:var(--r-ctl);background:var(--pink-soft)}
   & .ask.on{display:block;animation:v5-rise .18s var(--ease) both}
   & .ask p{margin:0 0 12px;font-size:14.5px;font-weight:600;color:var(--ink)}

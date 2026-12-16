@@ -4,7 +4,7 @@ import './detect.css';
 import { TopBar } from '../chrome/TopBar';
 import { IconCheck } from '../chrome/Icons';
 import { Scene } from '../scene';
-import { LIMITS, makeObjects, shapeOf, useDemo, useDemoExtra, type SceneObject } from '../store';
+import { LIMITS, shapeOf, useDemo, useDemoExtra, type SceneObject } from '../store';
 import { CLIP, clipTimeNear as fmt, num as n, wordLower } from '../format';
 import { go } from '../nav';
 import { prefersReducedMotion } from '../ui';
@@ -27,7 +27,7 @@ const nextKey = () => ++seq;
    clicking an unmarked thing adds it with its edges found, "+ Add area" adds with Auto / Box (rectangle) /
    Free shape (a drawn shape snaps to the thing it mostly covers, IoU ≥ 0.5, or stays a custom area),
    "Remove" takes the WHOLE object under a click (or the one a dragged box mostly covers) out of the frame and the list
-   (round 17 R2); taking it out of about a second around the playhead is "Remove from here" in the row's ⋯ menu (R3);
+   (round 17 R2); the list's × asks "Remove {name}?" in a small popover first (round 18 R1);
    add by name runs a short detection that marks every match. "Stop detecting"
    asks first, like Render's Cancel (ruling R8).
    Round 16: the tools are a vertical rail on the frame's left edge (R5); clicking the active tool again or Esc turns
@@ -91,7 +91,7 @@ export default function Detect() {
   const [objs, setObjs] = useState<DetObj[]>(() => initial(current?.objects ?? []));
   const [auto] = useState(() => flow.autoDetect);
   const [phase, setPhase] = useState<'running' | 'ready'>(auto ? 'running' : 'ready');
-  const [runKey, setRunKey] = useState(0);
+  const [runKey] = useState(0);
   const [prog, setProg] = useState(auto ? 0 : 1);
   const [head, setHead] = useState(.40);
   const [sel, setSel] = useState<number | null>(() => (auto ? null : objs.some(o => o.id === 5) ? 5 : objs[0]?.id ?? null));
@@ -110,7 +110,7 @@ export default function Detect() {
   const histRef = useRef(hist);
   const [leaving, setLeaving] = useState<number[]>([]); // objects fading out after Remove, still in the list for ~0.24 s
   const leavingRef = useRef<number[]>([]);
-  const [menu, setMenu] = useState<{ id: number; x: number; y: number; up: boolean } | null>(null); // a row's ⋯ menu
+  const [ask, setAsk] = useState<{ id: number; x: number; y: number; up: boolean } | null>(null); // the "Remove {name}?" popover on a row's ×
   const flashT = useRef(0);
   const [draft, setDraft] = useState<number[]>([]); // Free shape points so far (scene units)
   const [closing, setClosing] = useState<{ k: number; pts: number[] } | null>(null);
@@ -120,10 +120,9 @@ export default function Detect() {
   useEffect(() => { confirmRef.current = confirming; }, [confirming]);
   const phaseRef = useRef<'running' | 'ready'>(phase), scanRef = useRef(false);
   useEffect(() => { phaseRef.current = phase; scanRef.current = !!scan; });
-  const menuRef = useRef(menu);
-  useEffect(() => { menuRef.current = menu; }, [menu]);
+  const askRef = useRef(ask);
+  useEffect(() => { askRef.current = ask; }, [ask]);
   const [dots, setDots] = useState<{ k: number; x: number; y: number; add: boolean }[]>([]);
-  const notYet = useRef<DetObj[]>([]); // objects a Stop came too early for; Detect again looks for them again
   const nextId = useRef(Math.max(5, ...objs.map(o => o.id)) + 1);
   const frame = useRef<HTMLDivElement>(null);
   const lanesBox = useRef<HTMLDivElement>(null);
@@ -215,23 +214,12 @@ export default function Detect() {
   };
   const cancelScan = (word: string) => { endScan(false); say(<span>Stopped looking for {word}. Nothing was added.</span>); };
 
-  const run = () => {
-    if (scan) endScan(false);
-    clearDraft();
-    // nothing left to look for (every object removed): start again from the clip's objects
-    if (objs.length === 0 && !notYet.current.length) setObjs(initial(current?.objects.length ? current.objects : makeObjects([null, null, null, null, null])));
-    else if (notYet.current.length) { const back = notYet.current; setObjs(list => [...list, ...back].sort((a, b) => a.id - b.id)); }
-    notYet.current = [];
-    setH({ past: [], fut: [] }); // Detect again starts the list over, so the old history no longer fits it
-    setPhase('running'); setRunKey(k => k + 1); setProg(0); setSel(null); setStatus(null); setMode('pick');
-  };
   // Stop detecting asks first (R8), like Render's Cancel: Escape or "Keep detecting" carries on (StopConfirm)
   const askStop = () => setConfirming(true);
   const keep = useCallback(() => { setConfirming(false); requestAnimationFrame(() => stopBtn.current?.focus()); }, []);
   // Stop keeps only what was found so far (the "Found so far" chips), as its status says
   const stop = () => {
     const kept = objs.filter(o => prog >= firstSeen(o));
-    notYet.current = objs.filter(o => !kept.includes(o));
     objsRef.current = kept; setObjs(kept); setH({ past: [], fut: [] });
     focusGo.current = true; finish(false);
   };
@@ -365,17 +353,6 @@ export default function Detect() {
     const best = snapRegion(m);
     if (best && best.score >= SNAP) addRegion(best.region, 'snap');
     else addCustom(pts);
-  };
-  /** "Remove from here" (the row's ⋯ menu): take an object out of the frames around the playhead (about a second). */
-  const removeFromHere = (o: DetObj) => {
-    setSel(o.id);
-    const a = Math.max(0, head - 1 / 24), b = Math.min(1, head + 1 / 24);
-    let lo = a, hi = b;
-    const rest = o.gaps.filter(g => { if (g[1] < a || g[0] > b) return true; lo = Math.min(lo, g[0]); hi = Math.max(hi, g[1]); return false; });
-    const next = { ...o, gaps: [...rest, [lo, hi] as Gap].sort((x, y) => x[0] - y[0]) };
-    const span = `from ${fmt(lo * DUR)} to ${fmt(hi * DUR)}`;
-    editOne(next, `remove ${o.name} from here`, `${o.name} is back ${span}`, `Removed ${o.name} ${span}`);
-    say(<span>Removed {o.name} {span}. Its lane shows the gap.</span>, `Removed ${o.name} ${span}`, true);
   };
   const nothingToRemove = () => say(<span>Nothing to remove there. Click an object, or drag across part of one.</span>, 'Nothing to remove there. Click an object, or drag across one');
   /** Remove with a dragged box: the selected object when the box covers it (at least half as much as any other),
@@ -575,7 +552,7 @@ export default function Detect() {
         if (k === 'y' || e.shiftKey) doRedo(); else doUndo();
         return;
       }
-      if (e.key === 'Escape' && menuRef.current) { setMenu(null); document.querySelector<HTMLElement>('.sp-detect .rowmore[aria-expanded=true]')?.focus(); return; }
+      if (e.key === 'Escape' && askRef.current) { e.preventDefault(); setAsk(null); document.querySelector<HTMLElement>('.sp-detect .rm[aria-expanded=true]')?.focus(); return; }
       if (e.key === 'Escape') {
         // a showing tool tooltip hides too (WCAG 1.4.13), until the pointer or focus leaves its button
         document.querySelectorAll<HTMLElement>('.sp-detect .drail button').forEach(b => { if (b === document.activeElement || b.matches(':hover')) b.dataset.tipoff = ''; });
@@ -616,31 +593,30 @@ export default function Detect() {
     (e.currentTarget.parentElement?.children[i] as HTMLElement | undefined)?.focus();
   };
 
-  const menuObj = menu ? objs.find(o => o.id === menu.id) ?? null : null;
-  /** A row's ⋯ menu opens under its button (or above it near the bottom of the window), as a fixed layer so the list's scroll never clips it. */
-  const openMenu = (id: number, btn: HTMLElement) => {
-    if (menuRef.current?.id === id) { setMenu(null); return; }
-    const r = btn.getBoundingClientRect(), up = r.bottom + 96 > window.innerHeight;
-    setMenu({ id, x: Math.max(8, Math.min(window.innerWidth - 208, r.right - 200)), y: up ? window.innerHeight - r.top + 4 : r.bottom + 4, up });
+  const askObj = ask ? objs.find(o => o.id === ask.id) ?? null : null;
+  /** The row ×'s confirmation: a small popover under the × (above it near the bottom of the window), a fixed layer so the list's scroll never clips it. */
+  const openAsk = (id: number, btn: HTMLElement) => {
+    if (askRef.current?.id === id) { setAsk(null); return; }
+    const r = btn.getBoundingClientRect(), up = r.bottom + 110 > window.innerHeight;
+    setAsk({ id, x: Math.max(8, Math.min(window.innerWidth - 228, r.right - 220)), y: up ? window.innerHeight - r.top + 6 : r.bottom + 6, up });
   };
-  const onMenuKey = (e: RKeyboardEvent<HTMLElement>) => {
-    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]')], i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus(); }
-    else if (e.key === 'Tab') setMenu(null);
+  const onAskKey = (e: RKeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Tab') { e.preventDefault(); const b = [...e.currentTarget.querySelectorAll<HTMLElement>('button')], i = b.indexOf(document.activeElement as HTMLElement); b[(i + (e.shiftKey ? -1 : 1) + b.length) % b.length]?.focus(); }
+    else if (e.key === 'Enter' && !(e.target as Element).closest('.cancel')) { e.preventDefault(); e.stopPropagation(); if (ask) { const id = ask.id; setAsk(null); remove(id); } }
   };
-  // the menu closes on any press outside it, on a scroll or a resize; it opens with its first item focused
+  // the popover closes on any press outside it, on a scroll or a resize; it opens with Remove focused
   useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    const down = (e: PointerEvent) => { if (!(e.target as Element).closest('.rmenu, .rowmore')) close(); };
+    if (!ask) return;
+    const close = () => setAsk(null);
+    const down = (e: PointerEvent) => { if (!(e.target as Element).closest('.rpop, .rm[aria-expanded=true]')) close(); };
     document.addEventListener('pointerdown', down, true);
     window.addEventListener('resize', close);
     const box = listRef.current, top0 = box?.scrollTop ?? 0;
-    const moved = () => { if (box && box.scrollTop !== top0) close(); }; // only a real scroll closes it
+    const moved = () => { if (box && box.scrollTop !== top0) close(); };
     box?.addEventListener('scroll', moved, { passive: true });
-    document.querySelector<HTMLElement>('.rmenu [role=menuitem]')?.focus();
+    document.querySelector<HTMLElement>('.rpop .ok')?.focus();
     return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('resize', close); box?.removeEventListener('scroll', moved); };
-  }, [menu?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ask?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const selObj = objs.find(o => o.id === sel) ?? null;
   // phones and tablets tap, mice click: the one hint shown on a phone says the right verb
   const coarse = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -828,11 +804,7 @@ export default function Detect() {
                             {o.pending ? 'Looking for it…' : <>Found in {p}% of frames</>}
                           </span>
                         </span>
-                        <button className="rm rowmore" type="button" aria-label={'More for ' + o.name} aria-haspopup="menu" aria-expanded={menu?.id === o.id} disabled={o.pending || leaving.includes(o.id)}
-                          onClick={e => { e.stopPropagation(); openMenu(o.id, e.currentTarget); }}>
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
-                        </button>
-                        <button className="rm" type="button" aria-label={'Remove ' + o.name} disabled={o.pending || leaving.includes(o.id)} onClick={e => { e.stopPropagation(); remove(o.id); }}>
+                        <button className="rm" type="button" aria-label={'Remove ' + o.name} aria-haspopup="dialog" aria-expanded={ask?.id === o.id} disabled={o.pending || leaving.includes(o.id)} onClick={e => { e.stopPropagation(); openAsk(o.id, e.currentTarget); }}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
                         </button>
                       </li>
@@ -851,7 +823,7 @@ export default function Detect() {
               </div>
               <div className="p-foot">
                 <button className="btn btn-pink btn-lg" type="button" id="goBtn" onClick={toColorize} disabled={settled.length === 0} data-tour="btn_to_colorize">Continue to colorize</button>
-                <p className="next">{objs.length === 0 && <>Add an object to continue, or </>}<button className="lnk quietlnk" type="button" onClick={run}>{objs.length === 0 ? 'detect again' : 'Detect again'}</button></p>
+                {objs.length === 0 && <p className="next">Add an object to continue</p>}
               </div>
             </section>
 
@@ -878,7 +850,7 @@ export default function Detect() {
               </div>
               <div className="p-foot">
                 {confirming ? (
-                  <StopConfirm id="dcf-t" title="Stop detecting?" text="Objects found so far are kept. You can detect again any time."
+                  <StopConfirm id="dcf-t" title="Stop detecting?" text="Objects found so far are kept."
                     keepLabel="Keep detecting" stopLabel="Stop" onKeep={keep} onStop={stop} />
                 ) : (
                   <>
@@ -890,9 +862,13 @@ export default function Detect() {
             </section>
           </div>
         </aside>
-        {menu && menuObj ? (
-          <div className="rmenu" role="menu" aria-label={'Actions for ' + menuObj.name} style={{ left: menu.x, top: menu.up ? undefined : menu.y, bottom: menu.up ? menu.y : undefined }} onKeyDown={onMenuKey}>
-            <button type="button" role="menuitem" onClick={() => { setMenu(null); removeFromHere(menuObj); }}>Remove from here</button>
+        {ask && askObj ? (
+          <div className="rpop" role="alertdialog" aria-label={'Remove ' + askObj.name + '?'} style={{ left: ask.x, top: ask.up ? undefined : ask.y, bottom: ask.up ? ask.y : undefined }} onKeyDown={onAskKey}>
+            <p>Remove <b>{askObj.name}</b>?</p>
+            <div className="acts">
+              <button type="button" className="ok" onClick={() => { const id = ask.id; setAsk(null); remove(id); }}>Remove</button>
+              <button type="button" className="cancel" onClick={() => { setAsk(null); document.querySelector<HTMLElement>('.sp-detect .rm[aria-expanded=true]')?.focus(); }}>Cancel</button>
+            </div>
           </div>
         ) : null}
       </main>

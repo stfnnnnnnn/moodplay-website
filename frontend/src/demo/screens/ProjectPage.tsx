@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import './projects.css';
 import { TopBar } from '../chrome/TopBar';
-import { IconChev, IconDownload, IconDup, IconLeft, IconPen, IconPlay, IconTrash } from '../chrome/Icons';
+import { IconChev, IconDownload, IconDup, IconLeft, IconPlay, IconTrash } from '../chrome/Icons';
 import { MoodLine, MoreMenu, Name, Progress } from '../chrome/ProjectCard';
 import { StepBars } from '../chrome/StepBars';
 import { Scene } from '../scene';
@@ -142,7 +142,12 @@ function ProjectView({ p, onLeave }: { p: Project; onLeave: () => void }) {
           {!renaming && (
             <div className="sum-name">
               <h1 id="d-name" tabIndex={-1} ref={nameRef} title={p.name}>{p.name}</h1>
-              <button className="icon-btn" type="button" aria-label="Rename project" onClick={() => { setDraft(p.name); setRenaming(true); }}><IconPen /></button>
+              <div className="more-wrap">
+                <MoreMenu className="icon-btn more" label="More project actions" items={[
+                  { key: 'rename', label: 'Rename', onSelect: () => { setDraft(p.name); setRenaming(true); } },
+                  { key: 'delete', label: 'Delete project', danger: true, sep: true, onSelect: () => setAsking(true) },
+                ]} />
+              </div>
             </div>
           )}
           {renaming && (
@@ -164,12 +169,6 @@ function ProjectView({ p, onLeave }: { p: Project; onLeave: () => void }) {
             </a>
             <div className="sec-acts">
               <button className="btn btn-ghost" type="button" onClick={dup}><IconDup />Duplicate with another mood</button>
-              <div className="more-wrap">
-                <MoreMenu className="btn btn-ghost more" label="More project actions" items={[
-                  { key: 'rename', label: 'Rename', onSelect: () => { setDraft(p.name); setRenaming(true); } },
-                  { key: 'delete', label: 'Delete project', danger: true, sep: true, onSelect: () => setAsking(true) },
-                ]} />
-              </div>
             </div>
           </div>
           <div className={'ask' + (asking ? ' on' : '')} role="group" aria-label="Confirm delete project" hidden={!asking}>

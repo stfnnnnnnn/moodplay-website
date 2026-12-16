@@ -128,7 +128,7 @@
   & .dstrip .fcell{position:relative;flex:1;min-width:0;border-radius:5px;overflow:hidden;transition:box-shadow .15s}
   & .dstrip .fcell.now::after{content:"";position:absolute;inset:0;border-radius:5px;box-shadow:inset 0 0 0 2.5px var(--pink)}
   & .pbar{position:absolute;left:0;right:0;top:0;height:4px;background:var(--blue);transform-origin:left;opacity:0;transition:opacity .2s}
-  & .lanes{grid-column:1/-1;display:grid;grid-template-columns:var(--lw) minmax(0,1fr);column-gap:12px;row-gap:2px;max-height:132px;overflow:auto;margin:6px 0 0 -4px;padding-left:4px;overscroll-behavior:contain}
+  & .lanes{grid-column:1/-1;display:grid;grid-template-columns:var(--lw) minmax(0,1fr);column-gap:12px;row-gap:2px;max-height:132px;overflow:auto;margin:1px 0 -5px -6px;padding:5px 5px 5px 6px;overscroll-behavior:contain}
   & .lane-row{display:contents}
   & .track{position:relative;height:20px}
   & .track.filling{animation:v5-det-reveal var(--scan,1.6s) linear both}
@@ -166,7 +166,7 @@
   /* many objects (round 16 R6): only the list scrolls; Add an object by name and Continue stay in view under it. The
      list keeps its natural height while it fits and shrinks (to about two rows) when it does not */
   & .v-ready .p-body{overflow:hidden}
-  & .oscroll{flex:0 1 auto;min-height:112px;overflow-y:auto;overscroll-behavior:contain;margin:-4px -8px 0;padding:4px 8px}
+  & .oscroll{flex:0 1 auto;min-height:112px;overflow-y:auto;overscroll-behavior:contain;margin:-6px -8px -2px;padding:6px 8px}
   & .oscroll[data-fade=b]{-webkit-mask-image:linear-gradient(0deg,transparent,#000 28px);mask-image:linear-gradient(0deg,transparent,#000 28px)}
   & .oscroll[data-fade=t]{-webkit-mask-image:linear-gradient(180deg,transparent,#000 28px);mask-image:linear-gradient(180deg,transparent,#000 28px)}
   & .oscroll[data-fade=tb]{-webkit-mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
@@ -190,14 +190,16 @@
   @media (hover:hover) and (pointer:fine){& .rm:hover{background:#fff;color:var(--ink)}}
   & .rm:active{transform:scale(.95)}
   & .rm:disabled{opacity:.4;cursor:default}
-  & .rowmore + .rm{margin-left:-6px}
   & .rm[aria-expanded=true]{background:#fff;color:var(--ink)}
-  /* a row's ⋯ menu: a fixed layer on the panel's left of the button (the list scrolls and would clip it) */
-  & .rmenu{position:fixed;z-index:30;width:200px;padding:6px;border-radius:12px;background:#fff;border:1px solid var(--line);box-shadow:0 10px 24px rgba(14,27,51,.18);animation:v5-det-in .12s var(--ease-out) both}
-  & .rmenu button{display:block;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:600 14px "DM Sans",sans-serif;text-align:left;cursor:pointer}
-  & .rmenu button.danger{color:var(--pink-deep)}
-  @media (hover:hover) and (pointer:fine){& .rmenu button:hover{background:var(--panel-2)}}
-  & .rmenu button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;background:var(--panel-2)}
+  /* the row x's confirmation (round 18 R1): a small fixed popover under the x (the list scrolls and would clip it) */
+  & .rpop{position:fixed;z-index:30;width:220px;padding:12px;border-radius:12px;background:#fff;border:1px solid var(--line);box-shadow:0 10px 24px rgba(14,27,51,.18);animation:v5-det-in .12s var(--ease-out) both}
+  & .rpop p{margin:0 0 10px;font:600 14px "DM Sans",sans-serif;color:var(--ink);overflow-wrap:anywhere}
+  & .rpop .acts{display:flex;gap:8px}
+  & .rpop button{flex:1;min-height:36px;padding:0 10px;border-radius:8px;font:700 14px "DM Sans",sans-serif;cursor:pointer}
+  & .rpop .ok{border:0;background:#C8326B;color:#fff}
+  & .rpop .cancel{border:1.5px solid var(--line);background:#fff;color:var(--ink)}
+  @media (hover:hover) and (pointer:fine){& .rpop .ok:hover{background:#B02A5C}& .rpop .cancel:hover{background:var(--panel-2)}}
+  & .rpop button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
   & .addname{display:flex;flex-direction:column;gap:6px;padding-top:14px;border-top:1px solid var(--line-2)}
   & .addname label{font-size:13.5px;font-weight:600}

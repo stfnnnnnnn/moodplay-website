@@ -382,7 +382,7 @@ export default function FirstRun() {
 
         <nav className="bar" aria-label="Welcome steps" aria-hidden={cur === 0} inert={cur === 0}>
           <span><button className="btn btn-quiet fr-back" type="button" onClick={() => show(cur - 1)}>Back</button></span>
-          <span className="dots" aria-hidden="true">{[0, 1, 2].map(i => <i key={i} className={i === cur ? 'on' : undefined} />)}</span>
+          <span className="dots" role="img" aria-label={`Step ${Math.max(1, cur)} of 2`}>{[1, 2].map(i => <i key={i} className={i === cur ? 'on' : undefined} />)}</span>
           <span className="r">
             {cur < 2 && <button className="btn btn-pink" type="button" onClick={() => show(cur + 1)}>Continue</button>}
             {cur === 2 && <a className="btn btn-line" href={demoHref('upload')} onClick={ownVideo}>Colorize my own video</a>}

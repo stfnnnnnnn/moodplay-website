@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as RKeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import './steps.css';
 import './detect.css';
 import { TopBar } from '../chrome/TopBar';
@@ -126,6 +126,30 @@ export default function Detect() {
   const nextId = useRef(Math.max(5, ...objs.map(o => o.id)) + 1);
   const frame = useRef<HTMLDivElement>(null);
   const lanesBox = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  /* round 20: no dark side bands. On a wide, short window the video is limited by height, so the stage (rail + video) is
+     narrower than its column: size the column to it (--stagew) and the Objects panel takes the rest. */
+  useLayoutEffect(() => {
+    const main = mainRef.current, tl = lanesBox.current;
+    if (!main || !tl) return;
+    const mq = window.matchMedia('(min-width:900px) and (min-height:600px)');
+    const fit = () => {
+      if (!mq.matches) { main.style.removeProperty('--stagew'); return; }
+      const cs = getComputedStyle(main), px = (v: string) => parseFloat(v) || 0;
+      const pw = px(cs.getPropertyValue('--pw')), colGap = px(cs.columnGap), rowGap = px(getComputedStyle(tl.parentElement!).rowGap);
+      const rail = px(cs.getPropertyValue('--rail')), band = px(cs.getPropertyValue('--band'));
+      const innerW = main.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight), innerH = main.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
+      const fullW = innerW - pw - colGap;
+      const videoH = innerH - tl.offsetHeight - rowGap - band;
+      const w = Math.max(0, Math.min(fullW - rail, videoH * 7 / 3));
+      if (w < 200 || w >= fullW - rail - 1) main.style.removeProperty('--stagew'); else main.style.setProperty('--stagew', Math.floor(rail + w) + 'px');
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(main); ro.observe(tl);
+    mq.addEventListener('change', fit);
+    return () => { ro.disconnect(); mq.removeEventListener('change', fit); };
+  }, []);
   const listRef = useRef<HTMLDivElement>(null);
   const liveRect = useRef<SVGRectElement>(null), liveLine = useRef<SVGLineElement>(null);
   const drag = useRef<{ id: number; x0: number; y0: number; cx: number; cy: number; moved: boolean; touch: boolean } | null>(null);
@@ -680,7 +704,7 @@ export default function Detect() {
   return (
     <>
       <TopBar kind="step" step={2} reached={reachedFor(current, 2)} />
-      <main className="sp sp-detect" data-state={running ? 'running' : 'ready'} style={{ '--scan': SCAN_MS + 'ms' } as CSSProperties}>
+      <main ref={mainRef} className="sp sp-detect" data-state={running ? 'running' : 'ready'} style={{ '--scan': SCAN_MS + 'ms' } as CSSProperties}>
         <section className="sp-stage" aria-label="Frame and tracking">
           <div className="viewer dviewer" data-tour="tut_frame_tools">
             {/* the tool rail on the frame's left edge (round 16 R5, round 17 R1): Select, Add (with its Auto / Box / Free group

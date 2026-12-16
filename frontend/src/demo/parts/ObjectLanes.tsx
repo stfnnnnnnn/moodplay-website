@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
+import { memo, useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent } from 'react';
 import { StripFrames } from './StripFrames';
 import { CLIP, clipTime, clipTimeNear, num as n } from '../format';
 
@@ -11,12 +11,21 @@ export type Gap = [number, number];
 export interface LaneObject { id: number; name: string; gaps: Gap[]; pending?: boolean }
 
 const DUR = CLIP.seconds;
+/* round 20: the timeline shows one lane by default (the selected object's, else the one with the most gaps); the choice
+   to show them all is kept for the session */
+const KEY = 'mp-lanes-all';
+const readAll = () => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; } };
 
 export const ObjectLanes = memo(function ObjectLanes({ objs, sel, head, running, prog, onScrub, onJump }: {
   objs: LaneObject[]; sel: number | null; head: number; running: boolean; prog: number;
   onScrub: (head: number) => void; onJump: (id: number, gap: Gap) => void;
 }) {
   const strip = useRef<HTMLDivElement>(null);
+  const [all, setAll] = useState(readAll);
+  const toggle = () => setAll(a => { try { sessionStorage.setItem(KEY, a ? '0' : '1'); } catch { /* private mode */ } return !a; });
+  const many = objs.length > 1;
+  const one = objs.find(o => o.id === sel) ?? objs.reduce<LaneObject | undefined>((b, o) => (!b || o.gaps.length > b.gaps.length ? o : b), undefined);
+  const shown = all || !many ? objs : one ? [one] : [];
   const t = head * DUR, F = CLIP.frames;
   const scrubTo = (x: number) => { const r = strip.current!.getBoundingClientRect(); onScrub(Math.min(.999, Math.max(0, (x - r.left) / r.width))); };
   const onDown = (e: RPointerEvent<HTMLDivElement>) => { if (running) return; e.currentTarget.setPointerCapture(e.pointerId); scrubTo(e.clientX); };
@@ -36,6 +45,7 @@ export const ObjectLanes = memo(function ObjectLanes({ objs, sel, head, running,
         <span className="muted">Frame {n(Math.min(F, Math.floor(head * F) + 1))} of {n(F)}</span>
         <span className="grow" />
         <span className="lanes-key"><i aria-hidden="true" />Not found. Click a gap to jump there.</span>
+        {many ? <button type="button" className="lanes-toggle" aria-expanded={all} aria-controls="lanes" onClick={toggle}>{all ? 'Show one lane' : 'Show all lanes'}</button> : null}
       </div>
       <div className="rowlbl">Clip</div>
       <div ref={strip} className="dstrip" role="slider" tabIndex={0} aria-label="Playhead" aria-valuemin={0} aria-valuemax={DUR}
@@ -44,7 +54,7 @@ export const ObjectLanes = memo(function ObjectLanes({ objs, sel, head, running,
         <div className="pbar" style={{ transform: `scaleX(${running ? prog : 0})` }} />
       </div>
       <div className="lanes" id="lanes" role="group" aria-label="Where each object was found">
-        {objs.map(o => {
+        {shown.map(o => {
           const segs = [...o.gaps].sort((a, b) => a[0] - b[0]);
           const found: Gap[] = [];
           let at = 0;

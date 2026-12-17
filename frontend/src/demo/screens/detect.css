@@ -11,8 +11,8 @@
   @media (max-width:1360px){--pw:348px;--lw:112px}
 
   /* round 20: where the video cannot fill the stage's width (a wide, short window), Detect.tsx sets --stagew = the video's width
-     and the dark stage and the timeline shrink to it; the Objects panel takes the freed width. No dark side bands. */
-  @media (min-width:900px) and (min-height:600px){&[style*="--stagew"]{grid-template-columns:var(--stagew) minmax(var(--pw),1fr)}}
+     and the dark stage and the timeline shrink to it; the Objects panel keeps its original width (--pw) and the pair is centred. No dark side bands. */
+  @media (min-width:900px) and (min-height:600px){&[style*="--stagew"]{grid-template-columns:var(--stagew) var(--pw);justify-content:center}}
 
   /* viewer */
   & .dviewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}

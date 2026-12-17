@@ -127,26 +127,29 @@ export default function Detect() {
   const frame = useRef<HTMLDivElement>(null);
   const lanesBox = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  /* round 20: no dark side bands. On a wide, short window the video is limited by height, so the stage (rail + video) is
+  /* round 20: no dark side bands. On a wide, short window the video is limited by height, so the stage is
      narrower than its column: size the column to it (--stagew) and the Objects panel takes the rest. */
   useLayoutEffect(() => {
     const main = mainRef.current, tl = lanesBox.current;
     if (!main || !tl) return;
     const mq = window.matchMedia('(min-width:900px) and (min-height:600px)');
+    const bandEl = main.querySelector<HTMLElement>('.dband');
     const fit = () => {
+      // the band's real height (its tool bar and message may wrap), used by the viewer's height rules in detect.css
+      const band = bandEl ? bandEl.offsetHeight : 50;
+      if (band) main.style.setProperty('--band', band + 'px');
       if (!mq.matches) { main.style.removeProperty('--stagew'); return; }
       const cs = getComputedStyle(main), px = (v: string) => parseFloat(v) || 0;
       const pw = px(cs.getPropertyValue('--pw')), colGap = px(cs.columnGap), rowGap = px(getComputedStyle(tl.parentElement!).rowGap);
-      const rail = px(cs.getPropertyValue('--rail')), band = px(cs.getPropertyValue('--band'));
       const innerW = main.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight), innerH = main.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
       const fullW = innerW - pw - colGap;
       const videoH = innerH - tl.offsetHeight - rowGap - band;
-      const w = Math.max(0, Math.min(fullW - rail, videoH * 7 / 3));
-      if (w < 200 || w >= fullW - rail - 1) main.style.removeProperty('--stagew'); else main.style.setProperty('--stagew', Math.floor(rail + w) + 'px');
+      const w = Math.max(0, Math.min(fullW, videoH * 7 / 3));
+      if (w < 200 || w >= fullW - 1) main.style.removeProperty('--stagew'); else main.style.setProperty('--stagew', Math.floor(w) + 'px');
     };
     fit();
     const ro = new ResizeObserver(fit);
-    ro.observe(main); ro.observe(tl);
+    ro.observe(main); ro.observe(tl); if (bandEl) ro.observe(bandEl);
     mq.addEventListener('change', fit);
     return () => { ro.disconnect(); mq.removeEventListener('change', fit); };
   }, []);
@@ -707,41 +710,41 @@ export default function Detect() {
       <main ref={mainRef} className="sp sp-detect" data-state={running ? 'running' : 'ready'} style={{ '--scan': SCAN_MS + 'ms' } as CSSProperties}>
         <section className="sp-stage" aria-label="Frame and tracking">
           <div className="viewer dviewer" data-tour="tut_frame_tools">
-            {/* the tool rail on the frame's left edge (round 16 R5, round 17 R1): Select, Add (with its Auto / Box / Free group
-                underneath while Add is on) and Remove as equal tiles, then a divider and Undo / Redo. The wrappers are
-                display:contents, so on a phone the whole rail is one wrapping row. */}
-            <div className="drail">
-              <div className="tools" role="toolbar" aria-label="Frame tools" aria-orientation="vertical">
-                <button type="button" aria-pressed={mode === 'pick'} onClick={() => chooseMode('pick')} aria-label="Select or add" onMouseLeave={tipBack} onBlur={tipBack}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z" /></svg><span className="sl" aria-hidden="true">Select</span><span className="tt" aria-hidden="true">Select or add</span></button>
-                <button type="button" aria-pressed={mode === 'add'} onClick={() => chooseMode('add')} aria-label="Add area" onMouseLeave={tipBack} onBlur={tipBack}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span className="sl" aria-hidden="true">Add</span><span className="tt" aria-hidden="true">Add area</span></button>
-                {mode === 'add' ? (
-                  <div className="shapes" role="radiogroup" aria-label="Area shape">
-                    {TOOLS.map(x => (
-                      <button key={x.k} type="button" role="radio" aria-checked={tool === x.k} tabIndex={tool === x.k ? 0 : -1} aria-label={x.label}
-                        aria-describedby={x.k === 'free' ? 'freeNote' : undefined} onClick={() => chooseTool(x.k)} onKeyDown={onToolKey} onMouseLeave={tipBack} onBlur={tipBack}>
-                        <span className="sl" aria-hidden="true">{x.short}</span><span className="tt" aria-hidden="true">{x.label}</span>
-                      </button>
-                    ))}
-                    <span id="freeNote" className="sr">Free shape needs a mouse, pen or touch. With a keyboard, use Auto on an object’s outline, or add an object by name.</span>
-                  </div>
-                ) : null}
-                <button type="button" className="rmtool" aria-pressed={mode === 'sub'} onClick={() => chooseMode('sub')} aria-label="Remove object" onMouseLeave={tipBack} onBlur={tipBack}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg><span className="sl" aria-hidden="true">Remove</span><span className="tt" aria-hidden="true">Remove object</span></button>
-              </div>
-              <div className="sep" aria-hidden="true" />
-              <div className="hist" role="group" aria-label="History">
-                <button type="button" disabled={!undoE || running || !!scan} onClick={doUndo} aria-label={undoE ? 'Undo: ' + undoE.label : 'Nothing to undo'} onMouseLeave={tipBack} onBlur={tipBack}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h11a5 5 0 010 10h-3" /></svg><span className="sl" aria-hidden="true">Undo</span><span className="tt" aria-hidden="true">{undoE ? 'Undo: ' + undoE.label : 'Nothing to undo'}</span></button>
-                <button type="button" disabled={!redoE || running || !!scan} onClick={doRedo} aria-label={redoE ? 'Redo: ' + redoE.label : 'Nothing to redo'} onMouseLeave={tipBack} onBlur={tipBack}>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H9a5 5 0 000 10h3" /></svg><span className="sl" aria-hidden="true">Redo</span><span className="tt" aria-hidden="true">{redoE ? 'Redo: ' + redoE.label : 'Nothing to redo'}</span></button>
-              </div>
-            </div>
+            {/* the band above the picture (round 22): the direction pill at the left, the tool bar at the right (Select, Add
+                (with Auto / Box / Free after it while Add is on), Remove | Undo, Redo; icon only, the pressed tool shows its
+                name). If both do not fit on a line, the pill drops to a line under the tool bar. */}
             {/* the direction pill, in a thin band above the picture so it never covers it (round 16 R7) */}
             <div className="dband">
               <div className={'vhint' + (drawing ? ' drawhint' : '') + (flash ? ' said' : '')} aria-live="polite" data-tour="tut_msg">
                 {flash ? <span key={flash.k} className="vsaid"><span aria-hidden="true">{flash.text}</span>{flash.undo && undoE ? <button type="button" className="vundo" onClick={doUndo} aria-label={'Undo: ' + undoE.label}>Undo</button> : null}</span> : hint}
+              </div>
+              <div className="drail">
+                <div className="tools" role="toolbar" aria-label="Frame tools" aria-orientation="horizontal">
+                  <button type="button" aria-pressed={mode === 'pick'} onClick={() => chooseMode('pick')} aria-label="Select or add" onMouseLeave={tipBack} onBlur={tipBack}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3l14 8-6 2-2 6z" /></svg><span className="sl" aria-hidden="true">Select</span><span className="tt" aria-hidden="true">Select or add</span></button>
+                  <button type="button" aria-pressed={mode === 'add'} onClick={() => chooseMode('add')} aria-label="Add area" onMouseLeave={tipBack} onBlur={tipBack}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span className="sl" aria-hidden="true">Add</span><span className="tt" aria-hidden="true">Add area</span></button>
+                  {mode === 'add' ? (
+                    <div className="shapes" role="radiogroup" aria-label="Area shape">
+                      {TOOLS.map(x => (
+                        <button key={x.k} type="button" role="radio" aria-checked={tool === x.k} tabIndex={tool === x.k ? 0 : -1} aria-label={x.label}
+                          aria-describedby={x.k === 'free' ? 'freeNote' : undefined} onClick={() => chooseTool(x.k)} onKeyDown={onToolKey} onMouseLeave={tipBack} onBlur={tipBack}>
+                          <span className="sl" aria-hidden="true">{x.short}</span>
+                        </button>
+                      ))}
+                      <span id="freeNote" className="sr">Free shape needs a mouse, pen or touch. With a keyboard, use Auto on an object’s outline, or add an object by name.</span>
+                    </div>
+                  ) : null}
+                  <button type="button" className="rmtool" aria-pressed={mode === 'sub'} onClick={() => chooseMode('sub')} aria-label="Remove object" onMouseLeave={tipBack} onBlur={tipBack}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg><span className="sl" aria-hidden="true">Remove</span><span className="tt" aria-hidden="true">Remove object</span></button>
+                </div>
+                <div className="sep" aria-hidden="true" />
+                <div className="hist" role="group" aria-label="History">
+                  <button type="button" disabled={!undoE || running || !!scan} onClick={doUndo} aria-label={undoE ? 'Undo: ' + undoE.label : 'Nothing to undo'} onMouseLeave={tipBack} onBlur={tipBack}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h11a5 5 0 010 10h-3" /></svg><span className="sl" aria-hidden="true">Undo</span><span className="tt" aria-hidden="true">{undoE ? 'Undo: ' + undoE.label : 'Nothing to undo'}</span></button>
+                  <button type="button" disabled={!redoE || running || !!scan} onClick={doRedo} aria-label={redoE ? 'Redo: ' + redoE.label : 'Nothing to redo'} onMouseLeave={tipBack} onBlur={tipBack}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5" /><path d="M20 9H9a5 5 0 000 10h3" /></svg><span className="sl" aria-hidden="true">Redo</span><span className="tt" aria-hidden="true">{redoE ? 'Redo: ' + redoE.label : 'Nothing to redo'}</span></button>
+                </div>
               </div>
             </div>
             <div className="dcell">
